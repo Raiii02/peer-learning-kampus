@@ -1,0 +1,427 @@
+<?php
+require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../config/session.php';
+
+check_session_timeout();
+
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'mahasiswa') {
+    header('Location: ../index.php');
+    exit;
+}
+
+date_default_timezone_set('Asia/Jakarta');
+
+$pageTitle = 'Booking Sesi Tutoring';
+
+$uid = (int) $_SESSION['user_id'];
+$idTutorMk = (int) ($_GET['id'] ?? 0);
+
+$error = '';
+$tutorDetails = null;
+$selectedTutorSlots = [];
+
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION['csrf_token'];
+
+$hasFotoProfilCol = false;
+$colCheck = $conn->query("SHOW COLUMNS FROM Users LIKE 'foto_profil'");
+if ($colCheck && $colCheck->num_rows > 0) {
+    $hasFotoProfilCol = true;
+}
+
+$hasKuotaCol = false;
+$kuotaCheck = $conn->query("SHOW COLUMNS FROM Jadwal_Tutor LIKE 'kuota'");
+if ($kuotaCheck && $kuotaCheck->num_rows > 0) {
+    $hasKuotaCol = true;
+}
+
+if ($idTutorMk > 0) {
+    $fotoSelect = $hasFotoProfilCol ? "u.foto_profil," : "NULL AS foto_profil,";
+    $stmt = $conn->prepare("
+        SELECT
+            tm.id_tutor_mk,
+            tm.id_user,
+            tm.id_mk,
+            tm.nilai_mk,
+            tm.tarif_per_jam,
+            u.nama AS nama_tutor,
+            u.email,
+            u.prodi,
+            {$fotoSelect}
+            mk.nama_mk,
+            mk.kode_mk
+        FROM Tutor_Mata_Kuliah tm
+        JOIN Users u ON tm.id_user = u.id_user
+        JOIN Mata_Kuliah mk ON tm.id_mk = mk.id_mk
+        WHERE tm.id_tutor_mk = ?
+          AND tm.status_verifikasi = 'Disetujui'
+          AND u.status_akun = 'Aktif'
+        LIMIT 1
+    ");
+    $stmt->bind_param('i', $idTutorMk);
+    $stmt->execute();
+    $tutorDetails = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $token = $_POST['csrf_token'] ?? '';
+    $idJadwal = (int) ($_POST['id_jadwal'] ?? 0);
+    $topik = trim($_POST['topik'] ?? '');
+
+    if (!hash_equals($csrfToken, $token)) {
+        $error = 'Token keamanan tidak valid. Silakan muat ulang halaman.';
+    } elseif (!$tutorDetails) {
+        $error = 'Data tutor tidak ditemukan atau tidak tersedia.';
+    } elseif ((int) $tutorDetails['id_user'] === $uid) {
+        $error = 'Tidak bisa melakukan booking pada jadwal kamu sendiri.';
+    } elseif ($idJadwal <= 0) {
+        $error = 'Silakan pilih jadwal tutoring terlebih dahulu.';
+    } elseif ($topik === '') {
+        $error = 'Topik pembelajaran wajib diisi.';
+    } else {
+        try {
+            $conn->begin_transaction();
+
+            // Kunci baris jadwal untuk mencegah race condition / melebihi kuota.
+            $kuotaSelect = $hasKuotaCol ? "kuota" : "1 AS kuota";
+            $stmt = $conn->prepare("
+                SELECT id_jadwal, {$kuotaSelect}, status_slot
+                FROM Jadwal_Tutor
+                WHERE id_jadwal = ?
+                  AND id_tutor_mk = ?
+                  AND status_slot <> 'Dibatalkan'
+                  AND TIMESTAMP(tanggal, jam_mulai) > NOW()
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stmt->bind_param('ii', $idJadwal, $idTutorMk);
+            $stmt->execute();
+            $slotRow = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+
+            if (!$slotRow) {
+                throw new Exception('Jadwal sudah tidak tersedia atau sudah lewat. Silakan pilih jadwal lain.');
+            }
+
+            $kuotaMax = max(1, (int) $slotRow['kuota']);
+
+            // Cegah 1 mahasiswa booking slot yang sama 2 kali.
+            $cekUser = $conn->prepare("
+                SELECT COUNT(*) FROM Sesi_Tutoring
+                WHERE id_jadwal = ? AND id_peserta = ? AND status NOT IN ('Dibatalkan','Ditolak')
+            ");
+            $cekUser->bind_param('ii', $idJadwal, $uid);
+            $cekUser->execute();
+            $sudahBooking = (int) $cekUser->get_result()->fetch_row()[0];
+            $cekUser->close();
+
+            if ($sudahBooking > 0) {
+                throw new Exception('Kamu sudah terdaftar di slot jadwal ini.');
+            }
+
+            // Hitung jumlah peserta aktif saat ini.
+            $cekCnt = $conn->prepare("
+                SELECT COUNT(*) FROM Sesi_Tutoring
+                WHERE id_jadwal = ? AND status NOT IN ('Dibatalkan','Ditolak')
+            ");
+            $cekCnt->bind_param('i', $idJadwal);
+            $cekCnt->execute();
+            $terisiSekarang = (int) $cekCnt->get_result()->fetch_row()[0];
+            $cekCnt->close();
+
+            if ($terisiSekarang >= $kuotaMax) {
+                throw new Exception('Kuota sesi ini sudah penuh (' . $terisiSekarang . '/' . $kuotaMax . '). Silakan pilih jadwal lain.');
+            }
+
+            // Simpan sesi tutoring (gratis -> 'Menunggu', berbayar -> 'Menunggu Pembayaran').
+            $tarif = (float) $tutorDetails['tarif_per_jam'];
+            $statusAwal = $tarif > 0 ? 'Menunggu Pembayaran' : 'Menunggu';
+
+            $stmt = $conn->prepare("
+                INSERT INTO Sesi_Tutoring (id_jadwal, id_peserta, topik, tarif_saat_booking, status)
+                VALUES (?, ?, ?, ?, ?)
+            ");
+            $stmt->bind_param('iisds', $idJadwal, $uid, $topik, $tarif, $statusAwal);
+            $stmt->execute();
+            $idSesi = $conn->insert_id;
+            $stmt->close();
+
+            // Tandai slot 'Dipesan' jika kuota sudah penuh.
+            if ($terisiSekarang + 1 >= $kuotaMax) {
+                $upd = $conn->prepare("UPDATE Jadwal_Tutor SET status_slot = 'Dipesan' WHERE id_jadwal = ?");
+                $upd->bind_param('i', $idJadwal);
+                $upd->execute();
+                $upd->close();
+            }
+
+            // Notifikasi ke tutor.
+            $idTutor = (int) $tutorDetails['id_user'];
+            $judul = 'Permintaan Tutoring Baru';
+            $pesan = ($_SESSION['user_name'] ?? 'Mahasiswa') . ' mengajukan sesi tutoring untuk mata kuliah ' . $tutorDetails['nama_mk'] . '.';
+            $stmt = $conn->prepare("
+                INSERT INTO Notifikasi (id_user, id_sesi, judul, pesan, sudah_dibaca)
+                VALUES (?, ?, ?, ?, 0)
+            ");
+            $stmt->bind_param('iiss', $idTutor, $idSesi, $judul, $pesan);
+            $stmt->execute();
+            $stmt->close();
+
+            $conn->commit();
+            unset($_SESSION['csrf_token']);
+
+            $redirectUrl = 'booking-details.php?id=' . $idSesi . ($tarif > 0 ? '&pay=1' : '');
+            header('Location: ' . $redirectUrl);
+            exit;
+        } catch (Throwable $e) {
+            $conn->rollback();
+            $error = $e->getMessage();
+        }
+    }
+}
+
+if ($tutorDetails) {
+    $kuotaSelect = $hasKuotaCol ? "j.kuota" : "1 AS kuota";
+    $stmt = $conn->prepare("
+        SELECT
+            j.id_jadwal,
+            j.tanggal,
+            j.jam_mulai,
+            j.jam_selesai,
+            j.metode,
+            {$kuotaSelect},
+            (SELECT COUNT(*) FROM Sesi_Tutoring st WHERE st.id_jadwal = j.id_jadwal AND st.status NOT IN ('Dibatalkan','Ditolak')) AS terisi
+        FROM Jadwal_Tutor j
+        WHERE j.id_tutor_mk = ?
+          AND j.status_slot <> 'Dibatalkan'
+          AND TIMESTAMP(j.tanggal, j.jam_mulai) > NOW()
+        HAVING terisi < kuota
+        ORDER BY j.tanggal ASC, j.jam_mulai ASC
+    ");
+    $stmt->bind_param('i', $idTutorMk);
+    $stmt->execute();
+    $result = $stmt->get_result();
+
+    while ($row = $result->fetch_assoc()) {
+        $kuota = max(1, (int) $row['kuota']);
+        $terisi = (int) $row['terisi'];
+        $selectedTutorSlots[] = [
+            'id' => (int) $row['id_jadwal'],
+            'date' => $row['tanggal'],
+            'start_time' => $row['jam_mulai'],
+            'end_time' => $row['jam_selesai'],
+            'start_fmt' => date('H:i', strtotime($row['jam_mulai'])),
+            'end_fmt' => date('H:i', strtotime($row['jam_selesai'])),
+            'method' => $row['metode'],
+            'kuota' => $kuota,
+            'terisi' => $terisi,
+            'sisa' => max(0, $kuota - $terisi),
+        ];
+    }
+    $stmt->close();
+}
+
+require_once __DIR__ . '/../components/header.php';
+?>
+<div class="dashboard-layout">
+    <?php require_once __DIR__ . '/../components/sidebar.php'; ?>
+    <div class="dashboard-main">
+        <div class="booking-wizard-card">
+            <div class="booking-header-banner">
+                <h2>Booking Sesi Tutoring</h2>
+                <p>Ikuti langkah berikut untuk menjadwalkan sesi belajar bersama tutor sebaya.</p>
+            </div>
+            <div class="booking-form-body">
+                <?php if ($error): ?>
+                    <div class="alert alert-danger"><?= htmlspecialchars($error) ?></div>
+                <?php endif; ?>
+
+                <?php if ($tutorDetails): ?>
+                    <form method="POST" data-validate onsubmit="return validateBookingSubmission();">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                        <input type="hidden" name="id_tutor_mk" value="<?= (int) $tutorDetails['id_tutor_mk'] ?>">
+
+                        <div class="tutor-summary-card">
+                            <div class="tutor-summary-main">
+                                <?php
+                                $tutorPhotoPath = !empty($tutorDetails['foto_profil']) ? dirname(__DIR__) . '/' . ltrim($tutorDetails['foto_profil'], '/') : '';
+                                $tutorPhotoUrl  = ($tutorPhotoPath !== '' && is_file($tutorPhotoPath)) ? '../' . ltrim($tutorDetails['foto_profil'], '/') : '';
+                                ?>
+                                <div class="tutor-avatar-large avatar-dash" style="overflow:hidden;padding:0;">
+                                    <?php if ($tutorPhotoUrl !== ''): ?>
+                                        <img src="<?= htmlspecialchars($tutorPhotoUrl, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($tutorDetails['nama_tutor'], ENT_QUOTES, 'UTF-8') ?>" style="width:100%;height:100%;object-fit:cover;display:block;">
+                                    <?php else: ?>
+                                        <?= strtoupper(substr($tutorDetails['nama_tutor'], 0, 1)) ?>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="tutor-summary-info">
+                                    <h3><?= htmlspecialchars($tutorDetails['nama_tutor']) ?></h3>
+                                    <div class="tutor-meta-line">
+                                        <span><?= htmlspecialchars($tutorDetails['prodi'] ?? 'Program Studi') ?></span>
+                                        <span>&bull;</span>
+                                        <span><?= htmlspecialchars($tutorDetails['nama_mk']) ?></span>
+                                        <span>&bull;</span>
+                                        <span><?= htmlspecialchars($tutorDetails['kode_mk']) ?></span>
+                                        <span class="badge-student">Tutor Terverifikasi</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <a href="tutors.php" class="btn btn-outline btn-sm">Ganti Tutor</a>
+                        </div>
+
+                        <div class="form-section" style="margin-top: 1.75rem;">
+                            <div class="form-section-header">
+                                <span class="form-section-icon">📚</span>
+                                <h3 class="form-section-title">Mata Kuliah</h3>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Mata Kuliah yang Ditutorkan</label>
+                                <input type="text" class="form-control" value="<?= htmlspecialchars($tutorDetails['kode_mk'] . ' - ' . $tutorDetails['nama_mk']) ?>" readonly>
+                                <span class="form-hint">Mata kuliah mengikuti bidang tutoring yang dipilih.</span>
+                            </div>
+                        </div>
+
+                        <div class="form-section" style="margin-top: 1.75rem;">
+                            <div class="form-section-header">
+                                <span class="form-section-icon">📅</span>
+                                <h3 class="form-section-title">Pilih Tanggal Sesi</h3>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Tanggal Tutoring *</label>
+                                <input type="date" id="session_date" class="form-control" min="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d', strtotime('+3 months')) ?>" required onchange="onDateSelected(this.value)">
+                                <span class="form-hint">Pilih tanggal untuk melihat jadwal tutor yang tersedia.</span>
+                            </div>
+                        </div>
+
+                        <div class="form-section" style="margin-top: 1.75rem;">
+                            <div class="form-section-header">
+                                <span class="form-section-icon">🕒</span>
+                                <h3 class="form-section-title">Pilih Waktu Sesi</h3>
+                            </div>
+                            <input type="hidden" name="id_jadwal" id="selected_jadwal_id" value="" required>
+                            <div id="weekday_info_banner" style="display: none; padding: 0.65rem 0.85rem; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.9rem; font-weight: 600; color: var(--primary-color); margin-bottom: 1rem;">
+                                📅 <span id="weekday_name_display"></span> Jadwal Tersedia
+                            </div>
+                            <div id="slot_selection_container">
+                                <div class="alert alert-info" style="margin: 0;">
+                                    👉 Silakan pilih tanggal terlebih dahulu untuk melihat jadwal tutoring.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-section" style="margin-top: 1.75rem;">
+                            <div class="form-section-header">
+                                <span class="form-section-icon">✏️</span>
+                                <h3 class="form-section-title">Tujuan Pembelajaran dan Permintaan</h3>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Topik / Tujuan Pembelajaran *</label>
+                                <div class="input-icon-group">
+                                    <input type="text" name="topik" id="booking_topic" class="form-control" placeholder="Contoh: Memahami normalisasi database atau latihan membuat ERD" maxlength="1000" required style="padding-left: 0.85rem;">
+                                </div>
+                                <span class="form-hint">Jelaskan materi yang ingin dipelajari selama sesi tutoring.</span>
+                            </div>
+                        </div>
+
+                        <div class="form-actions-bar">
+                            <a href="tutors.php" class="btn btn-outline" style="height: 44px; min-width: 110px; display: inline-flex; align-items: center; justify-content: center;">Batal</a>
+                            <button type="submit" class="btn btn-primary" style="height: 44px; min-width: 220px; display: inline-flex; align-items: center; justify-content: center;">Kirim Booking</button>
+                        </div>
+                    </form>
+                <?php else: ?>
+                    <div class="alert alert-warning">Tutor tidak ditemukan atau belum tersedia. Silakan pilih tutor terlebih dahulu.</div>
+                    <a href="tutors.php" class="btn btn-primary">Cari Tutor</a>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const tutorSlots = <?= json_encode($selectedTutorSlots, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+
+    function onDateSelected(dateString) {
+        const container = document.getElementById('slot_selection_container');
+        const banner = document.getElementById('weekday_info_banner');
+        const nameDisplay = document.getElementById('weekday_name_display');
+        const slotInput = document.getElementById('selected_jadwal_id');
+        slotInput.value = '';
+
+        if (!dateString) {
+            banner.style.display = 'none';
+            container.innerHTML = `<div class="alert alert-info" style="margin: 0;">👉 Silakan pilih tanggal terlebih dahulu untuk melihat jadwal tutoring.</div>`;
+            return;
+        }
+
+        const selectedDate = new Date(dateString + 'T00:00:00');
+        const formattedDate = selectedDate.toLocaleDateString('id-ID', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+        });
+        nameDisplay.textContent = formattedDate;
+        banner.style.display = 'block';
+
+        const availableSlots = tutorSlots.filter(slot => slot.date === dateString);
+        if (availableSlots.length === 0) {
+            container.innerHTML = `<div class="alert alert-warning" style="margin: 0;">⚠️ <strong>Jadwal Tidak Tersedia:</strong> Tutor tidak memiliki jadwal tersedia pada <strong>${formattedDate}</strong>. Silakan pilih tanggal lain.</div>`;
+            return;
+        }
+
+        let html = `<div class="slot-selector-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.85rem; margin-top: 0.5rem;">`;
+        availableSlots.forEach(slot => {
+            html += `
+                <div class="slot-option-card" onclick="selectSlotCard(this, ${slot.id})" style="padding: 1rem; background: var(--bg-main); border: 2px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer; transition: all 0.2s ease;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                        <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">${slot.method}</span>
+                        <span class="slot-check-icon" style="display: none; color: var(--primary-color); font-weight: bold; font-size: 1.1rem;">✓</span>
+                    </div>
+                    <div style="font-weight: 700; font-size: 1.05rem; color: var(--text-main);">🕒 ${slot.start_fmt} &ndash; ${slot.end_fmt}</div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Sisa ${slot.sisa}/${slot.kuota} kursi</div>
+                </div>
+            `;
+        });
+        html += '</div>';
+        container.innerHTML = html;
+    }
+
+    function selectSlotCard(cardEl, slotId) {
+        document.querySelectorAll('.slot-option-card').forEach(card => {
+            card.style.borderColor = 'var(--border-color)';
+            card.style.background = 'var(--bg-main)';
+            const icon = card.querySelector('.slot-check-icon');
+            if (icon) icon.style.display = 'none';
+        });
+        cardEl.style.borderColor = 'var(--primary-color)';
+        cardEl.style.background = 'var(--primary-light)';
+        const checkIcon = cardEl.querySelector('.slot-check-icon');
+        if (checkIcon) checkIcon.style.display = 'inline';
+        document.getElementById('selected_jadwal_id').value = slotId;
+    }
+
+    function validateBookingSubmission() {
+        const dateVal = document.getElementById('session_date').value;
+        const slotVal = document.getElementById('selected_jadwal_id').value;
+        const topicVal = document.getElementById('booking_topic').value.trim();
+        if (!dateVal) {
+            alert('Silakan pilih tanggal tutoring terlebih dahulu.');
+            document.getElementById('session_date').focus();
+            return false;
+        }
+        if (!slotVal) {
+            alert('Silakan pilih salah satu jadwal tutoring.');
+            return false;
+        }
+        if (!topicVal) {
+            alert('Silakan isi topik atau tujuan pembelajaran.');
+            document.getElementById('booking_topic').focus();
+            return false;
+        }
+        return true;
+    }
+</script>
+
+<?php require_once __DIR__ . '/../components/footer.php'; ?>

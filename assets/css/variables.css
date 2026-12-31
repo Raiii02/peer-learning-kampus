@@ -1,0 +1,86 @@
+/* PEERS Design Tokens — Adapted from Landing Page (Light Emerald & Amber Theme) */
+:root {
+    --clr-primary: #16a34a;
+    --clr-primary-dark: #0f7a37;
+    --clr-primary-light: #dcfce7;
+    --clr-secondary: #f59e0b;
+    --clr-secondary-light: #fef3c7;
+    --clr-accent: #ef4444;
+    --clr-accent-light: #fee2e2;
+    --clr-info: #0284c7;
+    --clr-info-light: #e0f2fe;
+
+    /* Mapped to existing StudyMate variable names */
+    --bg-primary: #f8fafc;
+    --bg-secondary: #ffffff;
+    --bg-card: #ffffff;
+
+    --primary: #16a34a;
+    --primary-hover: #0f7a37;
+
+    --accent: #f59e0b;
+    --surface: #dcfce7;
+
+    --success: #16a34a;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #5b6b7c;
+
+    --border: #e2e8f0;
+
+    /* Backward-Compatible Aliases */
+    --bg-main: var(--bg-primary);
+    --bg-dark: #0b1220;
+    --bg-panel: var(--bg-secondary);
+    --bg-sidebar: #ffffff;
+    --bg-header: rgba(255, 255, 255, 0.92);
+
+    --primary-color: var(--primary);
+    --primary-light: var(--clr-primary-light);
+    --secondary-color: var(--accent);
+
+    --success-color: var(--success);
+    --warning-color: var(--warning);
+    --danger-color: var(--danger);
+    --info-color: var(--clr-info);
+
+    --text-main: var(--text-primary);
+    --text-light: #64748b;
+
+    --border-color: var(--border);
+    --border-hover: #cbd5e1;
+
+    /* Typography */
+    --font-heading: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-body: 'Nunito Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+    /* Shadows & Elevation */
+    --shadow-sm: 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+    --shadow-md: 0 10px 30px -10px rgba(15, 23, 42, 0.12);
+    --shadow-lg: 0 20px 45px -12px rgba(22, 163, 74, 0.22);
+    --shadow-glass: 0 8px 32px rgba(15, 23, 42, 0.08);
+
+    /* Radii & Transitions */
+    --radius-sm: 10px;
+    --radius-md: 14px;
+    --radius-lg: 20px;
+    --radius-full: 9999px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --transition-fast: 0.2s var(--ease);
+    --transition-normal: 0.3s var(--ease);
+}
+
+/* Keep consistent clean light aesthetic across modes */
+[data-theme="dark"],
+[data-theme="light"] {
+    --bg-primary: #f8fafc;
+    --bg-secondary: #ffffff;
+    --bg-card: #ffffff;
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #5b6b7c;
+    --border: #e2e8f0;
+}

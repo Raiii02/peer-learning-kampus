@@ -1,0 +1,378 @@
+<?php
+require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../config/midtrans.php';
+require_role('mahasiswa');
+date_default_timezone_set('Asia/Jakarta');
+
+$uid   = (int) $_SESSION['user_id'];
+$token = csrf_token();
+$id    = (int) ($_GET['id'] ?? 0);
+
+$s = $conn->prepare("
+    SELECT s.*, j.tanggal, j.jam_mulai, j.jam_selesai, j.metode, t.id_user AS id_tutor, m.nama_mk, u.nama AS tutor, u.email
+    FROM Sesi_Tutoring s
+    JOIN Jadwal_Tutor j ON j.id_jadwal = s.id_jadwal
+    JOIN Tutor_Mata_Kuliah t ON t.id_tutor_mk = j.id_tutor_mk
+    JOIN Mata_Kuliah m ON m.id_mk = t.id_mk
+    JOIN Users u ON u.id_user = t.id_user
+    WHERE s.id_sesi = ? AND s.id_peserta = ?
+");
+$s->execute([$id, $uid]);
+$b = $s->get_result()->fetch_assoc();
+if (!$b) {
+    header('Location: bookings.php');
+    exit;
+}
+
+$bisaBatal = in_array($b['status'], ['Menunggu Pembayaran', 'Dibayar', 'Diterima'], true)
+    && strtotime($b['tanggal'] . ' ' . $b['jam_mulai']) > time();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
+    $aksi = $_POST['aksi'] ?? 'batal';
+
+    if ($aksi === 'batal' && $bisaBatal) {
+        $conn->begin_transaction();
+        $conn->prepare("UPDATE Sesi_Tutoring SET status = 'Dibatalkan' WHERE id_sesi = ?")->execute([$id]);
+        $conn->prepare("UPDATE Jadwal_Tutor SET status_slot = 'Tersedia' WHERE id_jadwal = ?")->execute([$b['id_jadwal']]);
+        $conn->prepare("INSERT INTO Notifikasi (id_user, id_sesi, judul, pesan) VALUES (?, ?, 'Sesi dibatalkan', 'Peserta membatalkan sesi tutoring.')")->execute([$b['id_tutor'], $id]);
+        $conn->commit();
+        $_SESSION['flash']['success'] = 'Sesi berhasil dibatalkan.';
+    } elseif ($aksi === 'bayar' && $b['status'] === 'Menunggu Pembayaran') {
+        $metode  = $_POST['metode'] ?? 'QRIS';
+        $jumlah  = (float) $b['tarif_saat_booking'];
+        $orderId = 'ORD-' . $id . '-' . strtoupper(bin2hex(random_bytes(3)));
+        $trxId   = 'SIM-' . time() . '-' . $id;
+
+        $conn->begin_transaction();
+        $cek = $conn->prepare("SELECT id_pembayaran FROM Pembayaran WHERE id_sesi = ? AND status = 'Menunggu' LIMIT 1");
+        $cek->execute([$id]);
+        $pay = $cek->get_result()->fetch_assoc();
+
+        if ($pay) {
+            $conn->prepare("UPDATE Pembayaran SET metode = ?, gateway_transaction_id = ?, status = 'Lunas', waktu_bayar = NOW() WHERE id_pembayaran = ?")
+                ->execute([$metode, $trxId, $pay['id_pembayaran']]);
+        } else {
+            $conn->prepare("
+                INSERT INTO Pembayaran (id_sesi, order_id, gateway, gateway_transaction_id, jumlah, persentase_komisi, jumlah_komisi, jumlah_tutor, metode, status, waktu_bayar)
+                VALUES (?, ?, 'Simulasi', ?, ?, 0.00, 0.00, ?, ?, 'Lunas', NOW())
+            ")->execute([$id, $orderId, $trxId, $jumlah, $jumlah, $metode]);
+        }
+
+        $conn->prepare("UPDATE Sesi_Tutoring SET status = 'Dibayar' WHERE id_sesi = ?")->execute([$id]);
+        if ($jumlah > 0) {
+            $conn->prepare("
+                INSERT INTO Mutasi_Saldo (id_user, id_sesi, jenis_akun, jenis, jumlah)
+                VALUES (?, ?, 'Tutor', 'Pendapatan Sesi', ?)
+            ")->execute([$b['id_tutor'], $id, $jumlah]);
+        }
+        $conn->prepare("INSERT INTO Notifikasi (id_user, id_sesi, judul, pesan) VALUES (?, ?, 'Pembayaran diterima', 'Peserta telah membayar sesi. Silakan konfirmasi jadwal!')")
+            ->execute([$b['id_tutor'], $id]);
+        $conn->commit();
+        $_SESSION['flash']['success'] = 'Pembayaran berhasil dikonfirmasi (simulasi). Menunggu konfirmasi tutor.';
+    } elseif ($aksi === 'ulasan' && $b['status'] === 'Selesai') {
+        $rating   = (int) ($_POST['rating'] ?? 0);
+        $komentar = trim($_POST['komentar'] ?? '');
+        if ($rating >= 1 && $rating <= 5) {
+            $conn->prepare("
+                INSERT INTO Ulasan_Sesi (id_sesi, rating, komentar)
+                VALUES (?, ?, ?)
+                ON DUPLICATE KEY UPDATE rating = VALUES(rating), komentar = VALUES(komentar)
+            ")->execute([$id, $rating, $komentar ?: null]);
+            $conn->prepare("INSERT INTO Notifikasi (id_user, id_sesi, judul, pesan) VALUES (?, ?, 'Ulasan baru diterima', ?)")
+                ->execute([$b['id_tutor'], $id, "Peserta memberi rating $rating/5 untuk sesi {$b['topik']}."]);
+            $_SESSION['flash']['success'] = 'Ulasan berhasil disimpan. Terima kasih!';
+        } else {
+            $_SESSION['flash']['error'] = 'Pilih rating 1 sampai 5.';
+        }
+    } elseif ($aksi === 'hasil' && in_array($b['status'], ['Diterima', 'Selesai'], true)) {
+        $tahap = in_array($_POST['tahap'] ?? '', ['Sebelum', 'Sesudah'], true) ? $_POST['tahap'] : 'Sebelum';
+        $jenis = in_array($_POST['jenis_asesmen'] ?? '', ['Kuis', 'Tugas', 'UTS', 'Mini-tes'], true) ? $_POST['jenis_asesmen'] : 'Mini-tes';
+        $nilai = max(0, min(100, (float) ($_POST['nilai'] ?? 0)));
+        $tgl   = $_POST['tanggal'] ?? date('Y-m-d');
+        $conn->prepare("
+            INSERT INTO Hasil_Belajar (id_sesi, tahap, jenis_asesmen, nilai, tanggal)
+            VALUES (?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE nilai = VALUES(nilai), tanggal = VALUES(tanggal)
+        ")->execute([$id, $tahap, $jenis, $nilai, $tgl]);
+        $_SESSION['flash']['success'] = 'Nilai hasil belajar disimpan.';
+    }
+
+    header("Location: booking-details.php?id=$id");
+    exit;
+}
+
+$st = $conn->prepare("SELECT * FROM Ulasan_Sesi WHERE id_sesi = ? LIMIT 1");
+$st->execute([$id]);
+$ulasan = $st->get_result()->fetch_assoc();
+
+$st = $conn->prepare("SELECT * FROM Hasil_Belajar WHERE id_sesi = ? ORDER BY FIELD(tahap,'Sebelum','Sesudah'), tanggal");
+$st->execute([$id]);
+$hasilList = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+
+$st = $conn->prepare("SELECT * FROM Pembayaran WHERE id_sesi = ? ORDER BY waktu_dibuat DESC LIMIT 1");
+$st->execute([$id]);
+$pembayaran = $st->get_result()->fetch_assoc();
+
+if (
+    $b['status'] === 'Menunggu Pembayaran'
+    && $pembayaran
+    && $pembayaran['status'] === 'Menunggu'
+    && ($pembayaran['gateway'] ?? '') === 'Midtrans'
+    && midtrans_is_configured()
+) {
+    $cek = midtrans_check_status($pembayaran['order_id']);
+    if ($cek['ok']) {
+        $d  = $cek['data'];
+        $ts = $d['transaction_status'] ?? '';
+        $fs = $d['fraud_status'] ?? '';
+        $trxId = $d['transaction_id'] ?? null;
+        $metode = strtoupper(str_replace('_', ' ', $d['payment_type'] ?? 'Midtrans'));
+        if ($metode === 'BANK TRANSFER' && !empty($d['va_numbers'][0]['bank'])) {
+            $metode = 'VA ' . strtoupper($d['va_numbers'][0]['bank']);
+        }
+
+        if ($ts === 'settlement' || ($ts === 'capture' && $fs !== 'challenge')) {
+            $conn->begin_transaction();
+            try {
+                $upd = $conn->prepare("UPDATE Pembayaran SET status='Lunas', gateway_transaction_id=?, metode=?, waktu_bayar=COALESCE(waktu_bayar, NOW()), payload_notifikasi=? WHERE id_pembayaran=? AND status='Menunggu'");
+                $upd->execute([$trxId, mb_substr($metode, 0, 50), json_encode($d), (int) $pembayaran['id_pembayaran']]);
+                if ($upd->affected_rows === 1) {
+                    $conn->prepare("UPDATE Sesi_Tutoring SET status='Dibayar' WHERE id_sesi=? AND status='Menunggu Pembayaran'")
+                        ->execute([$id]);
+                    $jumlahTutor = (float) $pembayaran['jumlah_tutor'];
+                    if ($jumlahTutor > 0) {
+                        $conn->prepare("INSERT INTO Mutasi_Saldo (id_user, id_sesi, jenis_akun, jenis, jumlah) VALUES (?, ?, 'Tutor', 'Pendapatan Sesi', ?)")
+                            ->execute([(int) $b['id_tutor'], $id, $jumlahTutor]);
+                    }
+                    $conn->prepare("INSERT INTO Notifikasi (id_user, id_sesi, judul, pesan) VALUES (?, ?, 'Pembayaran diterima', ?)")
+                        ->execute([(int) $b['id_tutor'], $id, 'Peserta telah melunasi sesi "' . $b['topik'] . '" via Midtrans (' . $metode . ').']);
+                }
+                $conn->commit();
+                $b['status'] = 'Dibayar';
+                $pembayaran['status'] = 'Lunas';
+                $pembayaran['metode'] = $metode;
+            } catch (Throwable $e) {
+                $conn->rollback();
+            }
+        } elseif ($ts === 'expire') {
+            $conn->begin_transaction();
+            try {
+                $conn->prepare("UPDATE Pembayaran SET status='Kedaluwarsa' WHERE id_pembayaran=? AND status='Menunggu'")->execute([(int) $pembayaran['id_pembayaran']]);
+                $conn->prepare("UPDATE Sesi_Tutoring SET status='Dibatalkan' WHERE id_sesi=? AND status='Menunggu Pembayaran'")->execute([$id]);
+                $conn->prepare("UPDATE Jadwal_Tutor SET status_slot='Tersedia' WHERE id_jadwal=?")->execute([(int) $b['id_jadwal']]);
+                $conn->commit();
+                $b['status'] = 'Dibatalkan';
+                $pembayaran['status'] = 'Kedaluwarsa';
+                $bisaBatal = false;
+            } catch (Throwable $e) {
+                $conn->rollback();
+            }
+        }
+    }
+}
+
+$pageTitle = 'Detail Sesi - PEERS';
+require_once __DIR__ . '/../components/header.php';
+?>
+<div class="dashboard-layout">
+    <?php require_once __DIR__ . '/../components/sidebar.php'; ?>
+    <div class="dashboard-main">
+        <div class="card" style="max-width:780px; margin-bottom:1.5rem;">
+            <span class="badge <?= status_badge_class($b['status']) ?>"><?= htmlspecialchars($b['status']) ?></span>
+            <h2 style="margin-top:0.5rem;"><?= htmlspecialchars($b['topik']) ?></h2>
+            <p class="text-muted"><?= htmlspecialchars($b['nama_mk']) ?></p>
+            <p>Tutor: <strong><?= htmlspecialchars($b['tutor']) ?></strong> (<?= htmlspecialchars($b['email']) ?>)</p>
+            <p>📅 <?= date('d M Y', strtotime($b['tanggal'])) ?>, <?= substr($b['jam_mulai'], 0, 5) ?>–<?= substr($b['jam_selesai'], 0, 5) ?> (<?= htmlspecialchars($b['metode']) ?>)</p>
+            <p>Tarif: <strong><?= $b['tarif_saat_booking'] > 0 ? rupiah($b['tarif_saat_booking']) . '/jam' : 'Gratis' ?></strong></p>
+            <?php if ($pembayaran): ?>
+                <p>Pembayaran: <code><?= htmlspecialchars($pembayaran['order_id']) ?></code> — <span class="badge <?= status_badge_class($pembayaran['status']) ?>"><?= htmlspecialchars($pembayaran['status']) ?></span> (<?= htmlspecialchars($pembayaran['metode']) ?>)</p>
+            <?php endif; ?>
+            <?php if ($pembayaran && $pembayaran['status'] === 'Menunggu' && !empty($pembayaran['waktu_kedaluwarsa'])): ?>
+                <p style="font-size:0.9rem; color:#b45309;">
+                    ⏳ Batas waktu bayar: <strong><?= date('d M Y, H:i', strtotime($pembayaran['waktu_kedaluwarsa'])) ?> WIB</strong> (otomatis dibatalkan jika lewat 24 jam).
+                </p>
+            <?php endif; ?>
+            <?php if ($b['catatan_tutor']): ?>
+                <div style="margin-top:0.75rem; padding:0.75rem; background:var(--bg-secondary, #f5f7fb); border-radius:8px;">
+                    <strong>Catatan Tutor:</strong> <?= nl2br(htmlspecialchars($b['catatan_tutor'])) ?>
+                </div>
+            <?php endif; ?>
+
+            <div style="margin-top:1.25rem; display:flex; gap:0.6rem; flex-wrap:wrap; align-items:center;">
+                <a href="bookings.php" class="btn btn-outline">Kembali</a>
+
+                <?php if ($b['status'] === 'Menunggu Pembayaran' && (float) $b['tarif_saat_booking'] > 0): ?>
+                    <?php if (midtrans_is_configured()): ?>
+                        <button type="button" id="btn-midtrans-pay" class="btn btn-success" data-sesi="<?= (int) $id ?>" data-csrf="<?= htmlspecialchars($token) ?>">
+                            💳 Bayar Sekarang (<?= rupiah($b['tarif_saat_booking']) ?>)
+                        </button>
+                    <?php else: ?>
+                        <form method="POST" style="display:inline;">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+                            <input type="hidden" name="aksi" value="bayar">
+                            <input type="hidden" name="metode" value="QRIS">
+                            <button type="submit" class="btn btn-success">💳 Bayar Sekarang</button>
+                        </form>
+                    <?php endif; ?>
+                <?php endif; ?>
+
+                <?php if ($bisaBatal): ?>
+                    <form method="POST" style="display:inline;" onsubmit="return confirm('Yakin ingin membatalkan sesi ini?');">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+                        <input type="hidden" name="aksi" value="batal">
+                        <button class="btn btn-danger">Batalkan Sesi</button>
+                    </form>
+                <?php endif; ?>
+            </div>
+
+            <?php if ($b['status'] === 'Menunggu Pembayaran' && (float) $b['tarif_saat_booking'] > 0 && midtrans_is_configured()): ?>
+                <div id="midtrans-msg" style="display:none; margin-top:0.85rem;"></div>
+                <script src="<?= htmlspecialchars(midtrans_snap_js_url()) ?>" data-client-key="<?= htmlspecialchars(MIDTRANS_CLIENT_KEY) ?>"></script>
+                <script>
+                    (function() {
+                        const btn = document.getElementById('btn-midtrans-pay');
+                        const msgBox = document.getElementById('midtrans-msg');
+                        if (!btn) return;
+
+                        function showMsg(text, type) {
+                            msgBox.style.display = 'block';
+                            msgBox.className = 'alert alert-' + type;
+                            msgBox.textContent = text;
+                        }
+
+                        async function startPay() {
+                            btn.disabled = true;
+                            const oldText = btn.textContent;
+                            btn.textContent = 'Menyiapkan pembayaran...';
+                            msgBox.style.display = 'none';
+                            try {
+                                const res = await fetch('../api/midtrans_token.php', {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json'
+                                    },
+                                    body: JSON.stringify({
+                                        id_sesi: Number(btn.dataset.sesi),
+                                        csrf_token: btn.dataset.csrf
+                                    })
+                                });
+                                const data = await res.json();
+                                if (!res.ok || !data.ok || !data.snap_token) {
+                                    showMsg(data.error || 'Gagal membuat transaksi Midtrans.', 'danger');
+                                    btn.disabled = false;
+                                    btn.textContent = oldText;
+                                    return;
+                                }
+                                window.snap.pay(data.snap_token, {
+                                    onSuccess: function() {
+                                        showMsg('Pembayaran berhasil! Memuat ulang status...', 'success');
+                                        setTimeout(() => location.replace('booking-details.php?id=<?= (int) $id ?>'), 1200);
+                                    },
+                                    onPending: function() {
+                                        showMsg('Menunggu pembayaran diselesaikan.', 'info');
+                                        btn.disabled = false;
+                                        btn.textContent = oldText;
+                                    },
+                                    onError: function() {
+                                        showMsg('Pembayaran gagal diproses. Silakan coba lagi.', 'danger');
+                                        btn.disabled = false;
+                                        btn.textContent = oldText;
+                                    },
+                                    onClose: function() {
+                                        btn.disabled = false;
+                                        btn.textContent = oldText;
+                                    }
+                                });
+                            } catch (err) {
+                                showMsg('Koneksi ke server gagal. Coba beberapa saat lagi.', 'danger');
+                                btn.disabled = false;
+                                btn.textContent = oldText;
+                            }
+                        }
+
+                        btn.addEventListener('click', startPay);
+
+                        // Auto-buka popup Midtrans kalau baru redirect dari Kirim Booking (?pay=1)
+                        if (new URLSearchParams(location.search).get('pay') === '1') {
+                            const url = new URL(location.href);
+                            url.searchParams.delete('pay');
+                            history.replaceState({}, '', url.toString());
+                            setTimeout(startPay, 350);
+                        }
+                    })();
+                </script>
+            <?php endif; ?>
+
+            <?php if ($b['status'] === 'Selesai'): ?>
+                <div class="card" style="max-width:780px; margin-bottom:1.5rem;">
+                    <h3>⭐ Ulasan Sesi</h3>
+                    <form method="POST" style="margin-top:0.75rem;">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+                        <input type="hidden" name="aksi" value="ulasan">
+                        <div class="form-group">
+                            <label>Rating (1–5)</label>
+                            <select name="rating" class="form-control" style="max-width:160px;" required>
+                                <?php for ($r = 5; $r >= 1; $r--): ?>
+                                    <option value="<?= $r ?>" <?= ($ulasan['rating'] ?? 5) == $r ? 'selected' : '' ?>><?= str_repeat('⭐', $r) ?> (<?= $r ?>)</option>
+                                <?php endfor; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Komentar</label>
+                            <textarea name="komentar" class="form-control" rows="3" placeholder="Gimana pengalaman belajar bareng tutor ini?"><?= htmlspecialchars($ulasan['komentar'] ?? '') ?></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary"><?= $ulasan ? 'Update Ulasan' : 'Kirim Ulasan' ?></button>
+                    </form>
+                </div>
+            <?php endif; ?>
+
+            <?php if (in_array($b['status'], ['Diterima', 'Selesai'], true)): ?>
+                <div class="card" style="max-width:780px; overflow-x:auto;">
+                    <h3>📈 Hasil Belajar (Sebelum vs Sesudah)</h3>
+                    <?php if ($hasilList): ?>
+                        <table class="table" style="margin:0.75rem 0 1.25rem;">
+                            <thead>
+                                <tr>
+                                    <th>Tahap</th>
+                                    <th>Jenis Asesmen</th>
+                                    <th>Nilai</th>
+                                    <th>Tanggal</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($hasilList as $h): ?>
+                                    <tr>
+                                        <td><span class="badge <?= $h['tahap'] === 'Sesudah' ? 'badge-success' : 'badge-warning' ?>"><?= htmlspecialchars($h['tahap']) ?></span></td>
+                                        <td><?= htmlspecialchars($h['jenis_asesmen']) ?></td>
+                                        <td><strong><?= number_format((float) $h['nilai'], 1) ?></strong> / 100</td>
+                                        <td><?= date('d M Y', strtotime($h['tanggal'])) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    <?php else: ?>
+                        <p class="text-muted">Belum ada nilai hasil belajar tercatat.</p>
+                    <?php endif; ?>
+                    <form method="POST" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:0.75rem; align-items:end; margin-top:1rem;">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+                        <input type="hidden" name="aksi" value="hasil">
+                        <div class="form-group" style="margin:0;"><label>Tahap</label><select name="tahap" class="form-control">
+                                <option>Sebelum</option>
+                                <option>Sesudah</option>
+                            </select></div>
+                        <div class="form-group" style="margin:0;"><label>Asesmen</label><select name="jenis_asesmen" class="form-control">
+                                <option>Kuis</option>
+                                <option>Tugas</option>
+                                <option>UTS</option>
+                                <option>Mini-tes</option>
+                            </select></div>
+                        <div class="form-group" style="margin:0;"><label>Nilai (0–100)</label><input type="number" name="nilai" min="0" max="100" step="0.5" class="form-control" required></div>
+                        <div class="form-group" style="margin:0;"><label>Tanggal</label><input type="date" name="tanggal" value="<?= date('Y-m-d') ?>" class="form-control" required></div>
+                        <button type="submit" class="btn btn-primary">Simpan Nilai</button>
+                    </form>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php require_once __DIR__ . '/../components/footer.php'; ?>

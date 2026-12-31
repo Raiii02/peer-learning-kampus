@@ -1,0 +1,6 @@
+*.zip
+.env
+uploads/avatars/*
+!uploads/avatars/.htaccess
+uploads/bukti_nilai/*
+uploads/materi/*

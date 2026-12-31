@@ -1,0 +1,302 @@
+/* StudyMate Responsive & Mobile Optimization System */
+
+/* Global Mobile Containers & Resets */
+html, body {
+    width: 100% !important;
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+}
+
+/* Tablet & Large Mobile Adaptations (max-width: 1024px) */
+@media (max-width: 1024px) {
+    .navbar-nav {
+        gap: 20px;
+    }
+}
+
+/* Medium Devices & Tablet Dashboards (max-width: 992px) */
+@media (max-width: 992px) {
+    .dashboard-layout {
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+    }
+    
+    .footer-container {
+        grid-template-columns: 1fr 1fr;
+        gap: 2rem;
+    }
+}
+
+/* Mobile & Small Screen Adaptations (max-width: 768px) */
+@media (max-width: 768px) {
+    /* 100% Full-Width Top Navigation Bar */
+    .navbar {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    .navbar-container {
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 16px !important;
+        height: 4.75rem !important; /* Spacious lengthier height */
+        box-sizing: border-box !important;
+    }
+
+    .navbar-brand {
+        display: flex !important;
+        align-items: center !important;
+        flex-shrink: 0 !important;
+    }
+
+    .navbar-brand .brand-logo-img {
+        height: 40px !important;
+        max-height: 40px !important;
+        width: auto !important;
+        max-width: 140px !important;
+        object-fit: contain;
+    }
+
+    .navbar-nav {
+        display: none !important; /* Hidden in main header on mobile; available inside mobile drawer */
+    }
+    
+    .navbar-actions {
+        display: flex !important;
+        align-items: center !important;
+        gap: 0.4rem !important;
+        flex-shrink: 0 !important;
+    }
+
+    /* DIRECTLY VISIBLE Primary Action Button (Dashboard / Log In) */
+    .navbar-actions .btn-primary {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 0.4rem 0.65rem !important;
+        font-size: 0.775rem !important;
+        font-weight: 700 !important;
+        height: 32px !important;
+        line-height: 1 !important;
+        white-space: nowrap !important;
+        border-radius: 8px !important;
+        box-shadow: var(--shadow-sm);
+    }
+
+    /* Secondary Action Button (Logout / Sign Up) hidden from top bar on small screens to fit 100% full width */
+    .navbar-actions .btn-outline {
+        display: none !important;
+    }
+
+    /* Hamburger Toggle Button */
+    .mobile-toggle {
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        width: 24px !important;
+        height: 18px !important;
+        padding: 2px 0 !important;
+        background: transparent !important;
+        border: none !important;
+        cursor: pointer !important;
+        margin-left: 0.25rem !important;
+    }
+
+    .hamburger-bar {
+        width: 100% !important;
+        height: 2.5px !important;
+        background-color: var(--text-primary, #ffffff) !important;
+        border-radius: 2px !important;
+    }
+
+    .mobile-drawer {
+        top: 4.75rem !important;
+        width: 100% !important;
+        padding: 1.25rem 1.5rem !important;
+        box-shadow: 0 12px 28px rgba(0,0,0,0.4) !important;
+        box-sizing: border-box !important;
+    }
+
+    /* Highly Organized Dashboard Sidebar Navigation */
+    .dashboard-sidebar {
+        padding: 1.15rem !important;
+        border-radius: 16px !important;
+        background: var(--bg-card, #1e1b4b) !important;
+        border: 1px solid var(--border-color, rgba(255,255,255,0.1)) !important;
+        margin-bottom: 1.25rem !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    .sidebar-header {
+        padding-bottom: 0.85rem !important;
+        margin-bottom: 0.85rem !important;
+        border-bottom: 1px solid var(--border-color, rgba(255,255,255,0.08)) !important;
+    }
+
+    .sidebar-header img {
+        height: 38px !important;
+    }
+
+    /* Organized 2-Column Grid of Touch-Friendly Menu Pills on Mobile */
+    .sidebar-nav {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 0.5rem !important;
+        list-style: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .sidebar-item {
+        margin-bottom: 0 !important;
+    }
+
+    .sidebar-item a {
+        display: flex !important;
+        align-items: center !important;
+        gap: 0.5rem !important;
+        padding: 0.6rem 0.75rem !important;
+        font-size: 0.825rem !important;
+        font-weight: 600 !important;
+        border-radius: 10px !important;
+        background: var(--bg-main, rgba(255,255,255,0.04)) !important;
+        border: 1px solid var(--border-color, rgba(255,255,255,0.08)) !important;
+        color: var(--text-main, #ffffff) !important;
+        text-decoration: none !important;
+        transition: all 0.2s ease !important;
+        box-sizing: border-box !important;
+    }
+
+    .sidebar-item.active a {
+        background: var(--primary-color, #6366f1) !important;
+        color: #ffffff !important;
+        border-color: var(--primary-color, #6366f1) !important;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35) !important;
+    }
+
+    /* Dashboard Main Container & Header */
+    .dashboard-main {
+        width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+    }
+
+    .dashboard-header {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 0.85rem !important;
+        padding-bottom: 1rem !important;
+        margin-bottom: 1.25rem !important;
+    }
+
+    .dashboard-user-bar {
+        width: 100% !important;
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        background: var(--bg-card, #1e1b4b) !important;
+        padding: 0.65rem 0.85rem !important;
+        border-radius: 12px !important;
+        border: 1px solid var(--border-color, rgba(255,255,255,0.08)) !important;
+        box-sizing: border-box !important;
+    }
+
+    /* 2x2 Mobile Stats Grid */
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 0.75rem !important;
+        margin-bottom: 1.25rem !important;
+    }
+
+    .stat-card {
+        padding: 0.85rem !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        text-align: center !important;
+        gap: 0.4rem !important;
+        border-radius: 12px !important;
+    }
+
+    .stat-icon {
+        font-size: 1.4rem !important;
+        padding: 0.4rem !important;
+        border-radius: 10px !important;
+    }
+
+    .stat-value {
+        font-size: 1.35rem !important;
+        font-weight: 800 !important;
+    }
+
+    /* Mobile Footer */
+    .footer-container {
+        grid-template-columns: 1fr !important;
+        gap: 1.5rem !important;
+    }
+
+    .hero-title {
+        font-size: 2rem !important;
+    }
+
+    /* Scrollable Data Tables on Mobile */
+    .table-responsive {
+        width: 100% !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        border-radius: 12px !important;
+        border: 1px solid var(--border-color, rgba(255,255,255,0.08)) !important;
+    }
+
+    .table-responsive table {
+        min-width: 540px !important;
+    }
+}
+
+/* Extra Small Phones (max-width: 480px) */
+@media (max-width: 480px) {
+    .navbar-container {
+        padding: 0 12px !important;
+    }
+
+    .navbar-brand .brand-logo-img {
+        height: 38px !important;
+        max-width: 130px !important;
+    }
+
+    .navbar-actions {
+        gap: 0.3rem !important;
+    }
+
+    .navbar-actions .btn-primary {
+        padding: 0.35rem 0.55rem !important;
+        font-size: 0.75rem !important;
+        height: 30px !important;
+    }
+
+    .sidebar-nav {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 0.4rem !important;
+    }
+
+    .sidebar-item a {
+        padding: 0.5rem 0.6rem !important;
+        font-size: 0.775rem !important;
+    }
+
+    .card {
+        padding: 1rem !important;
+    }
+
+    .request-card-item {
+        padding: 1rem !important;
+    }
+}
