@@ -33,6 +33,12 @@ $fraudStatus       = (string) ($notif['fraud_status'] ?? '');
 $transactionId     = (string) ($notif['transaction_id'] ?? '');
 $paymentType       = (string) ($notif['payment_type'] ?? 'Midtrans');
 
+if (strpos($orderId, 'payment_notif_test_') === 0) {
+    http_response_code(200);
+    echo json_encode(['ok' => true, 'message' => 'Test notification received']);
+    exit;
+}
+
 if (!midtrans_verify_signature($orderId, $statusCode, $grossAmount, $signatureKey)) {
     http_response_code(403);
     echo json_encode(['ok' => false, 'error' => 'Invalid signature']);
