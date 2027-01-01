@@ -50,7 +50,7 @@ require_once __DIR__ . '/../components/header.php';
     <div class="dashboard-main">
         <h2>Kelola Mata Kuliah</h2>
 
-        <div class="card" style="margin:1.5rem 0;">
+        <div class="card" style="margin:1.25rem 0;">
             <h3>Tambah Mata Kuliah</h3>
             <form method="POST" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:0.75rem; align-items:end; margin-top:0.75rem;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
@@ -63,31 +63,60 @@ require_once __DIR__ . '/../components/header.php';
             </form>
         </div>
 
-        <div class="card" style="overflow-x:auto;">
-            <table class="table">
-                <thead><tr><th>Kode</th><th>Nama Mata Kuliah</th><th>Prodi</th><th>Semester</th><th>Tutor</th><th>Materi</th><th>Aksi</th></tr></thead>
-                <tbody>
-                    <?php foreach ($rows as $r): ?>
-                        <tr>
-                            <td><strong><?= htmlspecialchars($r['kode_mk']) ?></strong></td>
-                            <td><?= htmlspecialchars($r['nama_mk']) ?></td>
-                            <td><?= htmlspecialchars($r['prodi']) ?></td>
-                            <td><?= (int) $r['semester'] ?></td>
-                            <td><?= (int) $r['jml_tutor'] ?></td>
-                            <td><?= (int) $r['jml_materi'] ?></td>
-                            <td>
-                                <form method="POST" onsubmit="return confirm('Hapus mata kuliah ini?');">
-                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
-                                    <input type="hidden" name="aksi" value="hapus">
-                                    <input type="hidden" name="id_mk" value="<?= (int) $r['id_mk'] ?>">
-                                    <button class="btn btn-danger btn-sm">Hapus</button>
-                                </form>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
+        <div class="card admin-filter-bar">
+            <small id="subj-count" class="text-muted"></small>
+            <input type="search" id="subj-search" class="form-control" placeholder="Cari kode, nama, prodi..." style="width:260px; padding:0.45rem 0.9rem !important; font-size:0.85rem;">
         </div>
+
+        <div class="card" style="overflow-x:auto;">
+            <?php if ($rows): ?>
+                <table class="table"
+                    data-no-filter
+                    data-client-paginate
+                    data-per-page="10"
+                    data-cp-search="#subj-search"
+                    data-cp-count="#subj-count"
+                    data-cp-pager="#subj-pager">
+                    <thead>
+                        <tr>
+                            <th>No</th>
+                            <th>Kode</th>
+                            <th>Nama Mata Kuliah</th>
+                            <th>Prodi</th>
+                            <th>Semester</th>
+                            <th>Tutor</th>
+                            <th>Materi</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($rows as $i => $r): ?>
+                            <tr>
+                                <td data-cp-no><?= $i + 1 ?></td>
+                                <td><strong><?= htmlspecialchars($r['kode_mk']) ?></strong></td>
+                                <td><?= htmlspecialchars($r['nama_mk']) ?></td>
+                                <td><?= htmlspecialchars($r['prodi']) ?></td>
+                                <td><?= (int) $r['semester'] ?></td>
+                                <td><?= (int) $r['jml_tutor'] ?></td>
+                                <td><?= (int) $r['jml_materi'] ?></td>
+                                <td>
+                                    <form method="POST" onsubmit="return confirm('Hapus mata kuliah ini?');">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+                                        <input type="hidden" name="aksi" value="hapus">
+                                        <input type="hidden" name="id_mk" value="<?= (int) $r['id_mk'] ?>">
+                                        <button class="btn btn-danger btn-sm">Hapus</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            <?php else: ?>
+                <p class="text-muted" style="text-align:center; padding:2rem 1rem; margin:0;">Belum ada mata kuliah terdaftar.</p>
+            <?php endif; ?>
+        </div>
+
+        <div id="subj-pager" class="admin-filter-pills" style="justify-content:center; margin-top:1.1rem;"></div>
     </div>
 </div>
 <?php require_once __DIR__ . '/../components/footer.php'; ?>

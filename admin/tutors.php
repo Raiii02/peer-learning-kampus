@@ -12,8 +12,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_tutor_mk'])) {
     if ($aksi === 'tolak' && $alasan === '') {
         $_SESSION['flash']['error'] = 'Isi alasan penolakan dulu.';
     } elseif (in_array($aksi, ['setuju', 'tolak', 'nonaktif'], true)) {
-        $map    = ['setuju' => 'Disetujui', 'tolak' => 'Ditolak', 'nonaktif' => 'Nonaktif'];
-        $status = $map[$aksi];
+        $map       = ['setuju' => 'Disetujui', 'tolak' => 'Ditolak', 'nonaktif' => 'Nonaktif'];
+        $status    = $map[$aksi];
         $alasanVal = $aksi === 'tolak' ? mb_substr($alasan, 0, 255) : null;
 
         $conn->prepare("UPDATE Tutor_Mata_Kuliah SET status_verifikasi = ?, alasan_penolakan = ?, id_admin = ?, tanggal_verifikasi = NOW() WHERE id_tutor_mk = ?")
@@ -30,28 +30,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_tutor_mk'])) {
 
         $_SESSION['flash']['success'] = "Status tutor diubah menjadi $status.";
     }
-    header('Location: tutors.php' . (!empty($_GET['status']) ? '?status=' . urlencode($_GET['status']) : ''));
+    header('Location: tutors.php');
     exit;
 }
 
-$filter = $_GET['status'] ?? '';
-$params = [];
-$where  = '';
-if (in_array($filter, ['Menunggu', 'Disetujui', 'Ditolak', 'Nonaktif'], true)) {
-    $where    = 'WHERE t.status_verifikasi = ?';
-    $params[] = $filter;
-}
-
-$st = $conn->prepare("
+$rows = $conn->query("
     SELECT t.*, u.nama, u.email, u.prodi, u.nim_nip, m.kode_mk, m.nama_mk
     FROM Tutor_Mata_Kuliah t
     JOIN Users u ON u.id_user = t.id_user
     JOIN Mata_Kuliah m ON m.id_mk = t.id_mk
-    $where
     ORDER BY FIELD(t.status_verifikasi,'Menunggu','Disetujui','Ditolak','Nonaktif'), t.tanggal_daftar DESC
-");
-$st->execute($params);
-$rows = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+")->fetch_all(MYSQLI_ASSOC);
 
 $pageTitle = 'Verifikasi Tutor - Admin PEERS';
 require_once __DIR__ . '/../components/header.php';
@@ -59,28 +48,45 @@ require_once __DIR__ . '/../components/header.php';
 <div class="dashboard-layout">
     <?php require_once __DIR__ . '/../components/admin-sidebar.php'; ?>
     <div class="dashboard-main">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
-            <h2>Verifikasi Tutor</h2>
-            <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+        <h2>Verifikasi Tutor</h2>
+        <div class="card admin-filter-bar" data-client-filter="#tbl-admin-tutors">
+            <div class="admin-filter-pills">
                 <?php foreach (['' => 'Semua', 'Menunggu' => 'Menunggu', 'Disetujui' => 'Disetujui', 'Ditolak' => 'Ditolak', 'Nonaktif' => 'Nonaktif'] as $val => $lbl): ?>
-                    <a href="tutors.php<?= $val ? '?status=' . $val : '' ?>" class="btn btn-sm <?= $filter === $val ? 'btn-primary' : 'btn-outline' ?>"><?= $lbl ?></a>
+                    <button type="button" class="btn btn-sm <?= $val === '' ? 'btn-primary' : 'btn-outline' ?>" data-status="<?= htmlspecialchars($val) ?>"><?= htmlspecialchars($lbl) ?></button>
                 <?php endforeach; ?>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+                <input type="search" data-cf-search class="form-control" placeholder="Cari ..." style="width:230px; padding:0.42rem 0.85rem !important; font-size:0.85rem;">
+                <small data-cf-count class="text-muted"></small>
             </div>
         </div>
         <div class="card" style="overflow-x:auto;">
             <?php if ($rows): ?>
-                <table class="table">
-                    <thead><tr><th>Mahasiswa</th><th>Mata Kuliah</th><th>Nilai</th><th>Tarif/jam</th><th>Status</th><th>KHS & Aksi</th></tr></thead>
+                <table id="tbl-admin-tutors" class="table" data-no-filter>
+                    <thead>
+                        <tr>
+                            <th>Mahasiswa</th>
+                            <th>Mata Kuliah</th>
+                            <th>Nilai</th>
+                            <th>Tarif/jam</th>
+                            <th>Status</th>
+                            <th>KHS &amp; Aksi</th>
+                        </tr>
+                    </thead>
                     <tbody>
                         <?php foreach ($rows as $r): ?>
-                            <tr>
+                            <tr data-s="<?= htmlspecialchars($r['status_verifikasi']) ?>">
                                 <td><strong><?= htmlspecialchars($r['nama']) ?></strong><br><span class="text-muted"><?= htmlspecialchars($r['nim_nip']) ?> · <?= htmlspecialchars($r['prodi']) ?></span></td>
                                 <td><strong><?= htmlspecialchars($r['kode_mk']) ?></strong><br><?= htmlspecialchars($r['nama_mk']) ?></td>
                                 <td><?= htmlspecialchars($r['nilai_mk']) ?></td>
                                 <td><?= $r['tarif_per_jam'] > 0 ? rupiah($r['tarif_per_jam']) : 'Gratis' ?></td>
                                 <td>
-                                    <span class="badge <?= status_badge_class($r['status_verifikasi']) ?>"><?= htmlspecialchars($r['status_verifikasi']) ?></span>
-                                    <?php if ($r['alasan_penolakan']): ?><br><small class="text-muted"><?= htmlspecialchars($r['alasan_penolakan']) ?></small><?php endif; ?>
+                                    <div class="status-cell">
+                                        <span class="badge <?= status_badge_class($r['status_verifikasi']) ?>"><?= htmlspecialchars($r['status_verifikasi']) ?></span>
+                                        <?php if (!empty($r['alasan_penolakan'])): ?>
+                                            <span class="reason-note"><strong>Alasan:</strong> <?= htmlspecialchars($r['alasan_penolakan']) ?></span>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
                                 <td>
                                     <a href="khs.php?id=<?= (int) $r['id_tutor_mk'] ?>" target="_blank" class="btn btn-outline btn-sm">Lihat KHS</a>
@@ -103,7 +109,7 @@ require_once __DIR__ . '/../components/header.php';
                     </tbody>
                 </table>
             <?php else: ?>
-                <p class="text-muted">Tidak ada data pengajuan tutor.</p>
+                <p class="text-muted" style="text-align:center; padding:2rem 1rem; margin:0;">Tidak ada data pengajuan tutor.</p>
             <?php endif; ?>
         </div>
     </div>

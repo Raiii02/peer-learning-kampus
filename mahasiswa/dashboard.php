@@ -76,7 +76,6 @@ require_once __DIR__ . '/../components/header.php';
         <div class="card" style="margin-bottom: 2rem; overflow-x: auto;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
                 <h3>Sesi Terbaru</h3>
-                <a href="bookings.php" class="btn btn-outline btn-sm">Lihat Semua</a>
             </div>
             <?php if ($sesi): ?>
                 <table class="table">
@@ -106,7 +105,14 @@ require_once __DIR__ . '/../components/header.php';
                     </tbody>
                 </table>
             <?php else: ?>
-                <p class="text-muted">Belum ada sesi. <a href="tutors.php">Cari tutor sekarang</a>.</p>
+                <div style="text-align:center; padding:2.25rem 1rem;">
+                    <div style="font-size:2.4rem; line-height:1; margin-bottom:0.65rem;">📅</div>
+                    <h4 style="margin:0 0 0.35rem;">Belum Ada Sesi Tutoring</h4>
+                    <p class="text-muted" style="max-width:380px; margin:0 auto 1.1rem; font-size:0.9rem;">
+                        Yuk mulai belajar bareng tutor sebaya sesuai mata kuliah yang kamu butuhkan.
+                    </p>
+                    <a href="tutors.php" class="btn btn-primary btn-sm">Cari Tutor Sekarang</a>
+                </div>
             <?php endif; ?>
         </div>
 

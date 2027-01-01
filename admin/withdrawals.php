@@ -110,13 +110,15 @@ require_once __DIR__ . '/../components/header.php';
                                     <small class="text-muted">a.n. <?= htmlspecialchars($r['atas_nama']) ?></small>
                                 </td>
                                 <td style="vertical-align:top; white-space:nowrap;">
-                                    <span class="badge <?= status_badge_class($r['status']) ?>"><?= htmlspecialchars($r['status']) ?></span>
-                                    <?php if (!empty($r['referensi_transfer'])): ?>
-                                        <br><small class="text-muted">Ref: <?= htmlspecialchars($r['referensi_transfer']) ?></small>
-                                    <?php endif; ?>
-                                    <?php if (!empty($r['alasan_penolakan'])): ?>
-                                        <br><small class="text-muted" style="white-space:normal;"><?= htmlspecialchars($r['alasan_penolakan']) ?></small>
-                                    <?php endif; ?>
+                                    <div class="status-cell">
+                                        <span class="badge <?= status_badge_class($r['status']) ?>"><?= htmlspecialchars($r['status']) ?></span>
+                                        <?php if (!empty($r['referensi_transfer'])): ?>
+                                            <small class="text-muted">Ref: <?= htmlspecialchars($r['referensi_transfer']) ?></small>
+                                        <?php endif; ?>
+                                        <?php if (!empty($r['alasan_penolakan'])): ?>
+                                            <span class="reason-note"><strong>Alasan:</strong> <?= htmlspecialchars($r['alasan_penolakan']) ?></span>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
                                 <td style="vertical-align:top; white-space:nowrap;">
                                     <?= date('d M Y', strtotime($r['waktu_ajuan'])) ?><br>

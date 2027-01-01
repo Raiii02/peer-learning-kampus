@@ -37,10 +37,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $b->execute([$uid, $tgl, $selesai, $mulai]);
     $bentrok = (bool) $b->get_result()->fetch_row();
 
-    if (!$punya || !in_array($metode, ['Tatap Muka', 'Daring'], true) || strtotime("$tgl $mulai") <= time() || $selesai <= $mulai) {
+    $minDate = date('Y-m-d', strtotime('+1 day'));
+
+    if (!$punya || !in_array($metode, ['Tatap Muka', 'Daring'], true)) {
         $_SESSION['flash']['error'] = 'Isian jadwal tidak valid.';
+    } elseif ($tgl < $minDate) {
+        $_SESSION['flash']['error'] = 'Jadwal minimal 1 hari sebelumnya (mulai ' . date('d M Y', strtotime($minDate)) . ').';
+    } elseif ($selesai <= $mulai) {
+        $_SESSION['flash']['error'] = 'Jam selesai harus lebih besar dari jam mulai.';
     } elseif ($bentrok) {
-        $_SESSION['flash']['error'] = 'Jadwalnya bentrok.';
+        $_SESSION['flash']['error'] = 'Jadwal bentrok dengan slot lain yang sudah ada.';
     } else {
         try {
             if ($hasKuotaCol) {
@@ -89,8 +95,9 @@ require_once __DIR__ . '/../components/header.php';
             <select name="id_tutor_mk" class="form-control" required>
                 <?php foreach ($mk as $m): ?><option value="<?= (int) $m['id_tutor_mk'] ?>" style="color:#000"><?= htmlspecialchars($m['nama_mk']) ?></option><?php endforeach; ?>
             </select>
-            <label class="form-label">Tanggal</label>
-            <input type="date" name="tanggal" class="form-control" min="<?= date('Y-m-d') ?>" required>
+            <?php $minDate = date('Y-m-d', strtotime('+1 day')); ?>
+            <label class="form-label">Tanggal <small class="text-muted">(minimal besok, <?= date('d M Y', strtotime($minDate)) ?>)</small></label>
+            <input type="date" name="tanggal" class="form-control" min="<?= $minDate ?>" value="<?= $minDate ?>" required>
             <label class="form-label">Jam Mulai</label>
             <input type="time" name="jam_mulai" class="form-control" required>
             <label class="form-label">Jam Selesai</label>

@@ -2,16 +2,8 @@
 require_once __DIR__ . '/../config/config.php';
 require_role('admin');
 
-$filter = $_GET['status'] ?? '';
-$params = [];
-$where  = '';
-$valid  = ['Menunggu', 'Menunggu Pembayaran', 'Dibayar', 'Diterima', 'Ditolak', 'Selesai', 'Dibatalkan'];
-if (in_array($filter, $valid, true)) {
-    $where    = 'WHERE s.status = ?';
-    $params[] = $filter;
-}
-
-$st = $conn->prepare("
+$statuses = ['Menunggu', 'Menunggu Pembayaran', 'Dibayar', 'Diterima', 'Ditolak', 'Selesai', 'Dibatalkan'];
+$rows = $conn->query("
     SELECT s.*, j.tanggal, j.jam_mulai, j.jam_selesai, j.metode, m.nama_mk, p.nama AS peserta, u.nama AS tutor
     FROM Sesi_Tutoring s
     JOIN Jadwal_Tutor j ON j.id_jadwal = s.id_jadwal
@@ -19,11 +11,8 @@ $st = $conn->prepare("
     JOIN Mata_Kuliah m ON m.id_mk = t.id_mk
     JOIN Users p ON p.id_user = s.id_peserta
     JOIN Users u ON u.id_user = t.id_user
-    $where
     ORDER BY s.created_at DESC
-");
-$st->execute($params);
-$rows = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+")->fetch_all(MYSQLI_ASSOC);
 
 $pageTitle = 'Sesi Tutoring - Admin PEERS';
 require_once __DIR__ . '/../components/header.php';
@@ -31,22 +20,26 @@ require_once __DIR__ . '/../components/header.php';
 <div class="dashboard-layout">
     <?php require_once __DIR__ . '/../components/admin-sidebar.php'; ?>
     <div class="dashboard-main">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
-            <h2>Semua Sesi Tutoring</h2>
-            <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
-                <a href="bookings.php" class="btn btn-sm <?= $filter === '' ? 'btn-primary' : 'btn-outline' ?>">Semua</a>
-                <?php foreach ($valid as $v): ?>
-                    <a href="bookings.php?status=<?= urlencode($v) ?>" class="btn btn-sm <?= $filter === $v ? 'btn-primary' : 'btn-outline' ?>"><?= $v ?></a>
+        <h2>Semua Sesi Tutoring</h2>
+        <div class="card admin-filter-bar" data-client-filter="#tbl-admin-bookings">
+            <div class="admin-filter-pills">
+                <button type="button" class="btn btn-sm btn-primary" data-status="">Semua</button>
+                <?php foreach ($statuses as $v): ?>
+                    <button type="button" class="btn btn-sm btn-outline" data-status="<?= htmlspecialchars($v) ?>"><?= htmlspecialchars($v) ?></button>
                 <?php endforeach; ?>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+                <input type="search" data-cf-search class="form-control" placeholder="Cari ..." style="width:230px; padding:0.42rem 0.85rem !important; font-size:0.85rem;">
+                <small data-cf-count class="text-muted"></small>
             </div>
         </div>
         <div class="card" style="overflow-x:auto;">
             <?php if ($rows): ?>
-                <table class="table">
+                <table id="tbl-admin-bookings" class="table" data-no-filter>
                     <thead>
                         <tr>
-                            <th>ID</th>
-                            <th>Mata Kuliah & Topik</th>
+                            <th>NO</th>
+                            <th>Mata Kuliah &amp; Topik</th>
                             <th>Peserta</th>
                             <th>Tutor</th>
                             <th>Jadwal</th>
@@ -56,8 +49,8 @@ require_once __DIR__ . '/../components/header.php';
                     </thead>
                     <tbody>
                         <?php foreach ($rows as $r): ?>
-                            <tr>
-                                <td>#<?= (int) $r['id_sesi'] ?></td>
+                            <tr data-s="<?= htmlspecialchars($r['status']) ?>">
+                                <td data-cf-no></td>
                                 <td><strong><?= htmlspecialchars($r['nama_mk']) ?></strong><br><small class="text-muted"><?= htmlspecialchars($r['topik']) ?></small></td>
                                 <td><?= htmlspecialchars($r['peserta']) ?></td>
                                 <td><?= htmlspecialchars($r['tutor']) ?></td>
@@ -69,7 +62,7 @@ require_once __DIR__ . '/../components/header.php';
                     </tbody>
                 </table>
             <?php else: ?>
-                <p class="text-muted">Belum ada sesi tutoring.</p>
+                <p class="text-muted" style="text-align:center; padding:2rem 1rem; margin:0;">Belum ada sesi tutoring.</p>
             <?php endif; ?>
         </div>
     </div>

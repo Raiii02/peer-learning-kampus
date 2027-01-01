@@ -29,24 +29,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_materi'])) {
     exit;
 }
 
-$filter = $_GET['status'] ?? '';
-$params = [];
-$where  = '';
-if (in_array($filter, ['Menunggu', 'Disetujui', 'Ditolak'], true)) {
-    $where    = 'WHERE mt.status = ?';
-    $params[] = $filter;
-}
-
-$st = $conn->prepare("
+$rows = $conn->query("
     SELECT mt.*, m.kode_mk, m.nama_mk, u.nama AS pengunggah
     FROM Materi mt
     JOIN Mata_Kuliah m ON m.id_mk = mt.id_mk
     JOIN Users u ON u.id_user = mt.id_pengunggah
-    $where
     ORDER BY FIELD(mt.status,'Menunggu','Disetujui','Ditolak'), mt.created_at DESC
-");
-$st->execute($params);
-$rows = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+")->fetch_all(MYSQLI_ASSOC);
 
 $pageTitle = 'Moderasi Materi - Admin PEERS';
 require_once __DIR__ . '/../components/header.php';
@@ -54,28 +43,45 @@ require_once __DIR__ . '/../components/header.php';
 <div class="dashboard-layout">
     <?php require_once __DIR__ . '/../components/admin-sidebar.php'; ?>
     <div class="dashboard-main">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
-            <h2>Moderasi Materi</h2>
-            <div style="display:flex; gap:0.4rem;">
+        <h2>Moderasi Materi</h2>
+        <div class="card admin-filter-bar" data-client-filter="#tbl-admin-materials">
+            <div class="admin-filter-pills">
                 <?php foreach (['' => 'Semua', 'Menunggu' => 'Menunggu', 'Disetujui' => 'Disetujui', 'Ditolak' => 'Ditolak'] as $v => $l): ?>
-                    <a href="materials.php<?= $v ? '?status=' . $v : '' ?>" class="btn btn-sm <?= $filter === $v ? 'btn-primary' : 'btn-outline' ?>"><?= $l ?></a>
+                    <button type="button" class="btn btn-sm <?= $v === '' ? 'btn-primary' : 'btn-outline' ?>" data-status="<?= htmlspecialchars($v) ?>"><?= htmlspecialchars($l) ?></button>
                 <?php endforeach; ?>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+                <input type="search" data-cf-search class="form-control" placeholder="Cari ..." style="width:230px; padding:0.42rem 0.85rem !important; font-size:0.85rem;">
+                <small data-cf-count class="text-muted"></small>
             </div>
         </div>
         <div class="card" style="overflow-x:auto;">
             <?php if ($rows): ?>
-                <table class="table">
-                    <thead><tr><th>Judul</th><th>Mata Kuliah</th><th>Jenis</th><th>Pengunggah</th><th>Status</th><th>Aksi</th></tr></thead>
+                <table id="tbl-admin-materials" class="table" data-no-filter>
+                    <thead>
+                        <tr>
+                            <th>Judul</th>
+                            <th>Mata Kuliah</th>
+                            <th>Jenis</th>
+                            <th>Pengunggah</th>
+                            <th>Status</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
                     <tbody>
                         <?php foreach ($rows as $r): ?>
-                            <tr>
+                            <tr data-s="<?= htmlspecialchars($r['status']) ?>">
                                 <td><strong><?= htmlspecialchars($r['judul']) ?></strong><br><small class="text-muted"><?= htmlspecialchars($r['deskripsi'] ?? '-') ?></small></td>
                                 <td><?= htmlspecialchars($r['kode_mk']) ?> — <?= htmlspecialchars($r['nama_mk']) ?></td>
                                 <td><?= htmlspecialchars($r['jenis']) ?></td>
                                 <td><?= htmlspecialchars($r['pengunggah']) ?></td>
                                 <td>
-                                    <span class="badge <?= status_badge_class($r['status']) ?>"><?= htmlspecialchars($r['status']) ?></span>
-                                    <?php if ($r['alasan_penolakan']): ?><br><small class="text-muted"><?= htmlspecialchars($r['alasan_penolakan']) ?></small><?php endif; ?>
+                                    <div class="status-cell">
+                                        <span class="badge <?= status_badge_class($r['status']) ?>"><?= htmlspecialchars($r['status']) ?></span>
+                                        <?php if (!empty($r['alasan_penolakan'])): ?>
+                                            <span class="reason-note"><strong>Alasan:</strong> <?= htmlspecialchars($r['alasan_penolakan']) ?></span>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
                                 <td>
                                     <a href="<?= $base . '/' . htmlspecialchars($r['file_path']) ?>" target="_blank" class="btn btn-outline btn-sm">File</a>
@@ -94,7 +100,7 @@ require_once __DIR__ . '/../components/header.php';
                     </tbody>
                 </table>
             <?php else: ?>
-                <p class="text-muted">Belum ada materi.</p>
+                <p class="text-muted" style="text-align:center; padding:2rem 1rem; margin:0;">Belum ada materi.</p>
             <?php endif; ?>
         </div>
     </div>

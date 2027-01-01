@@ -30,22 +30,52 @@ require_once __DIR__ . '/../components/header.php';
     <div class="dashboard-main">
         <h2>Log Pembayaran</h2>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:1rem; margin:1.5rem 0;">
-            <div class="card stat-card"><div><div class="stat-value"><?= (int) $summary['total_tx'] ?></div><div class="stat-label">Total Transaksi</div></div></div>
-            <div class="card stat-card"><div><div class="stat-value"><?= rupiah($summary['total_lunas']) ?></div><div class="stat-label">Total Lunas</div></div></div>
-            <div class="card stat-card"><div><div class="stat-value"><?= rupiah($summary['total_tutor']) ?></div><div class="stat-label">Hak Tutor (100%)</div></div></div>
-            <div class="card stat-card"><div><div class="stat-value"><?= rupiah($summary['total_komisi']) ?></div><div class="stat-label">Komisi Platform (0%)</div></div></div>
+            <div class="card stat-card">
+                <div>
+                    <div class="stat-value"><?= (int) $summary['total_tx'] ?></div>
+                    <div class="stat-label">Total Transaksi</div>
+                </div>
+            </div>
+            <div class="card stat-card">
+                <div>
+                    <div class="stat-value"><?= rupiah($summary['total_lunas']) ?></div>
+                    <div class="stat-label">Total Lunas</div>
+                </div>
+            </div>
+            <div class="card stat-card">
+                <div>
+                    <div class="stat-value"><?= rupiah($summary['total_tutor']) ?></div>
+                    <div class="stat-label">Hak Tutor (100%)</div>
+                </div>
+            </div>
+            <div class="card stat-card">
+                <div>
+                    <div class="stat-value"><?= rupiah($summary['total_komisi']) ?></div>
+                    <div class="stat-label">Komisi Platform (0%)</div>
+                </div>
+            </div>
         </div>
         <div class="card" style="overflow-x:auto;">
             <?php if ($rows): ?>
                 <table class="table">
-                    <thead><tr><th>Order ID</th><th>Sesi & MK</th><th>Peserta → Tutor</th><th>Metode</th><th>Jumlah</th><th>Status</th><th>Waktu Bayar</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Sesi & MK</th>
+                            <th>Peserta → Tutor</th>
+                            <th>Metode</th>
+                            <th>Jumlah</th>
+                            <th>Status</th>
+                            <th>Waktu Bayar</th>
+                        </tr>
+                    </thead>
                     <tbody>
                         <?php foreach ($rows as $r): ?>
                             <tr>
                                 <td><code><?= htmlspecialchars($r['order_id']) ?></code><br><small class="text-muted"><?= htmlspecialchars($r['gateway']) ?></small></td>
                                 <td><strong><?= htmlspecialchars($r['nama_mk']) ?></strong><br><small class="text-muted"><?= htmlspecialchars($r['topik']) ?></small></td>
                                 <td><?= htmlspecialchars($r['peserta']) ?> → <?= htmlspecialchars($r['tutor']) ?></td>
-                                <td><?= htmlspecialchars($r['metode']) ?></td>
+                                <td><?= ($r['status'] === 'Menunggu' && $r['metode'] === 'Midtrans Snap') ? '<span class="text-muted">Belum dipilih</span>' : htmlspecialchars($r['metode']) ?></td>
                                 <td><strong><?= rupiah($r['jumlah']) ?></strong></td>
                                 <td><span class="badge <?= status_badge_class($r['status']) ?>"><?= htmlspecialchars($r['status']) ?></span></td>
                                 <td><?= $r['waktu_bayar'] ? date('d M Y H:i', strtotime($r['waktu_bayar'])) : '-' ?></td>

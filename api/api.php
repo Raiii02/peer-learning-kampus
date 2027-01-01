@@ -45,6 +45,12 @@ try {
         outputJson(['ok' => true, 'unread' => 0]);
     }
 
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'delete_all') {
+        $st = $conn->prepare("DELETE FROM Notifikasi WHERE id_user = ?");
+        $st->execute([$userId]);
+        outputJson(['ok' => true, 'unread' => 0]);
+    }
+
     // AJAX: Tandai satu notifikasi dibaca tanpa refresh
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'mark_read') {
         $nid = (int) ($_POST['id_notifikasi'] ?? 0);

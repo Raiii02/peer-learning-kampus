@@ -18,9 +18,9 @@ if (!empty($_SESSION['user_id'])):
         <button type="button" id="notif-bell-btn" class="btn btn-outline btn-sm" style="position: relative; width: 40px; height: 40px; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center;" aria-label="Notifikasi">
             <i class="bi bi-bell-fill" style="font-size: 1.05rem;"></i>
             <span id="notif-bell-badge"
-                  data-realtime="notifications-unread"
-                  class="badge badge-danger"
-                  style="position: absolute; top: -6px; right: -6px; font-size: 0.68rem; padding: 0.15rem 0.42rem; display: <?= $unreadCount > 0 ? 'inline-flex' : 'none' ?>;">
+                data-realtime="notifications-unread"
+                class="badge badge-danger"
+                style="position: absolute; top: -6px; right: -6px; font-size: 0.68rem; padding: 0.15rem 0.42rem; display: <?= $unreadCount > 0 ? 'inline-flex' : 'none' ?>;">
                 <?= $unreadCount ?>
             </span>
         </button>
@@ -29,7 +29,7 @@ if (!empty($_SESSION['user_id'])):
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.6rem; margin-bottom: 0.6rem;">
                 <strong style="font-size: 0.92rem;">Notifikasi</strong>
                 <div style="display: flex; gap: 0.75rem; align-items: center;">
-                    <button type="button" id="notif-mark-all-btn" style="background:none; border:none; padding:0; font-size:0.78rem; color:#0f7a37; font-weight:600; cursor:pointer;">Tandai dibaca</button>
+                    <button type="button" id="notif-mark-all-btn" style="background:none; border:none; padding:0; font-size:0.78rem; color:#0f7a37; font-weight:600; cursor:pointer; display:<?= $unreadCount > 0 ? 'inline-block' : 'none' ?>;">Tandai dibaca</button>
                     <a href="<?= htmlspecialchars($inboxUrl) ?>" style="font-size: 0.78rem; color: #5b6b7c;">Lihat semua</a>
                 </div>
             </div>

@@ -79,8 +79,9 @@ $cpLabel = '0812-3456-7890';
         });
 
         document.addEventListener('click', function(e) {
+            if (e.defaultPrevented) return;
             var a = e.target.closest('a[href]');
-            if (!a) return;
+            if (!a || a.closest('.admin-filter-pills')) return;
             var href = a.getAttribute('href') || '';
             if (a.target === '_blank' || a.hasAttribute('download') ||
                 href.startsWith('#') || href.startsWith('javascript:') ||
