@@ -280,7 +280,7 @@ $cpLabel = '0812-3456-7890';
                   <div class="row g-2 mb-2">
                     <div class="col-6">
                       <label class="form-label small fw-semibold mb-1">NIM</label>
-                      <input type="text" class="form-control form-control-sm" name="nim_nip" maxlength="30" value="<?= htmlspecialchars($registerOld['nim'] ?? '') ?>" placeholder="2201001" required>
+                      <input type="text" class="form-control form-control-sm" name="nim_nip" maxlength="30" value="<?= htmlspecialchars($registerOld['nim'] ?? '') ?>" placeholder="13140000" required>
                     </div>
                     <div class="col-6">
                       <label class="form-label small fw-semibold mb-1">Angkatan</label>
