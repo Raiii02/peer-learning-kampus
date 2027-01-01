@@ -3,7 +3,7 @@
 /** Kartu sesi, dipanggil dalam foreach ($sesi as $b) */
 /** @var array $b */ ?>
 <div class="card booking-card" data-s="<?= $b['status'] ?>" data-cari="<?= htmlspecialchars(strtolower($b['topik'] . ' ' . $b['tutor'] . ' ' . $b['nama_mk'])) ?>">
-    <span class="badge badge-info"><?= $b['status'] ?></span>
+    <span class="badge badge-info" style="width: fit-content;"><?= $b['status'] ?></span>
     <h4><?= htmlspecialchars($b['nama_mk']) ?></h4>
     <p><?= htmlspecialchars($b['topik']) ?></p>
     <p>Tutor: <strong><?= htmlspecialchars($b['tutor']) ?></strong></p>

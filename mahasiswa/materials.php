@@ -86,7 +86,7 @@ require_once __DIR__ . '/../components/header.php';
 
         <div class="card" style="margin:1.5rem 0;">
             <h3>📤 Unggah Materi Baru</h3>
-            <form method="POST" enctype="multipart/form-data" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:0.75rem; margin-top:0.75rem;">
+            <form method="POST" enctype="multipart/form-data" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(500px, 1fr)); gap:0.75rem; margin-top:0.75rem;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
                 <input type="hidden" name="aksi" value="upload">
                 <div class="form-group" style="margin:0;">
@@ -101,7 +101,12 @@ require_once __DIR__ . '/../components/header.php';
                 <div class="form-group" style="margin:0;"><label>Judul Materi</label><input type="text" name="judul" class="form-control" required></div>
                 <div class="form-group" style="margin:0;">
                     <label>Jenis</label>
-                    <select name="jenis" class="form-control"><option>Catatan</option><option>Rangkuman</option><option>Soal Latihan</option><option>Slide</option></select>
+                    <select name="jenis" class="form-control">
+                        <option>Catatan</option>
+                        <option>Rangkuman</option>
+                        <option>Soal Latihan</option>
+                        <option>Slide</option>
+                    </select>
                 </div>
                 <div class="form-group" style="margin:0;"><label>File (PDF/DOC/PPT/IMG, max 10MB)</label><input type="file" name="file_materi" class="form-control" required></div>
                 <div class="form-group" style="grid-column:1/-1; margin:0;"><label>Deskripsi Singkat</label><input type="text" name="deskripsi" class="form-control" placeholder="Topik apa saja yang dibahas..."></div>
@@ -123,7 +128,15 @@ require_once __DIR__ . '/../components/header.php';
             </div>
             <?php if ($approved): ?>
                 <table class="table">
-                    <thead><tr><th>Judul</th><th>Mata Kuliah</th><th>Jenis</th><th>Pengunggah</th><th>Aksi</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Judul</th>
+                            <th>Mata Kuliah</th>
+                            <th>Jenis</th>
+                            <th>Pengunggah</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
                     <tbody>
                         <?php foreach ($approved as $r): ?>
                             <tr>
@@ -145,7 +158,15 @@ require_once __DIR__ . '/../components/header.php';
             <h3>Riwayat Materi yang Kamu Unggah</h3>
             <?php if ($mine): ?>
                 <table class="table">
-                    <thead><tr><th>Judul</th><th>Mata Kuliah</th><th>Jenis</th><th>Status</th><th>Catatan Admin</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Judul</th>
+                            <th>Mata Kuliah</th>
+                            <th>Jenis</th>
+                            <th>Status</th>
+                            <th>Catatan Admin</th>
+                        </tr>
+                    </thead>
                     <tbody>
                         <?php foreach ($mine as $r): ?>
                             <tr>

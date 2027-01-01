@@ -5,7 +5,7 @@ require_role('admin');
 $filter = $_GET['status'] ?? '';
 $params = [];
 $where  = '';
-$valid  = ['Menunggu Pembayaran', 'Dibayar', 'Diterima', 'Ditolak', 'Selesai', 'Dibatalkan'];
+$valid  = ['Menunggu', 'Menunggu Pembayaran', 'Dibayar', 'Diterima', 'Ditolak', 'Selesai', 'Dibatalkan'];
 if (in_array($filter, $valid, true)) {
     $where    = 'WHERE s.status = ?';
     $params[] = $filter;
@@ -43,7 +43,17 @@ require_once __DIR__ . '/../components/header.php';
         <div class="card" style="overflow-x:auto;">
             <?php if ($rows): ?>
                 <table class="table">
-                    <thead><tr><th>ID</th><th>Mata Kuliah & Topik</th><th>Peserta</th><th>Tutor</th><th>Jadwal</th><th>Tarif</th><th>Status</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Mata Kuliah & Topik</th>
+                            <th>Peserta</th>
+                            <th>Tutor</th>
+                            <th>Jadwal</th>
+                            <th>Tarif</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
                     <tbody>
                         <?php foreach ($rows as $r): ?>
                             <tr>

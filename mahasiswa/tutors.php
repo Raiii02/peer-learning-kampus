@@ -49,7 +49,7 @@ require_once __DIR__ . '/../components/header.php';
         <form id="filter" class="card" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; align-items: end; margin-bottom: 1.5rem;">
             <div>
                 <label class="form-label">Nama Tutor</label>
-                <input type="text" name="q" class="form-control">
+                <input type="text" name="q" class="form-control" placeholder="Masukkan nama tutor">
             </div>
             <div>
                 <label class="form-label">Mata Kuliah</label>
@@ -62,7 +62,7 @@ require_once __DIR__ . '/../components/header.php';
             </div>
             <div>
                 <label class="form-label">Kode MK</label>
-                <input type="text" name="module" class="form-control">
+                <input type="text" name="module" class="form-control" placeholder="Masukkan kode MK">
             </div>
             <div>
                 <label class="form-label">Program Studi</label>

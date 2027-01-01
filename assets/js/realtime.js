@@ -351,7 +351,7 @@
         const input = document.createElement("input");
         input.type = "search";
         input.className = "form-control";
-        input.placeholder = "Cari cepat di tabel...";
+        input.placeholder = "Cari ...";
         input.style.cssText =
           "max-width:260px;padding:0.45rem 0.9rem !important;font-size:0.85rem;";
         const counter = document.createElement("small");

@@ -747,3 +747,7 @@ code {
     color: #334155;
     border-color: #cbd5e1;
 }
+
+[hidden] {
+  display: none !important;
+}

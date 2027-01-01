@@ -33,7 +33,7 @@ require_once __DIR__ . '/../components/header.php';
 <div class="dashboard-layout">
     <?php require_once __DIR__ . '/../components/sidebar.php'; ?>
     <div class="dashboard-main">
-        <div class="card" style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; margin-bottom:1.5rem">
+        <div class="card" style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; margin-bottom:1.5rem;">
             <?php foreach (['' => 'Semua', 'Menunggu' => 'Menunggu', 'Menunggu Pembayaran' => 'Menunggu Pembayaran', 'Dibayar' => 'Dibayar', 'Diterima' => 'Diterima', 'Selesai' => 'Selesai', 'Dibatalkan' => 'Dibatalkan', 'Ditolak' => 'Ditolak'] as $v => $l): ?>
                 <button type="button" class="btn btn-sm <?= $v === '' ? 'btn-primary' : 'btn-outline' ?>" data-status="<?= htmlspecialchars($v) ?>"><?= htmlspecialchars($l) ?></button>
             <?php endforeach; ?>
