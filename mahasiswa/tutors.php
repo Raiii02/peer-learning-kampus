@@ -14,8 +14,13 @@ $where  = ["t.status_verifikasi = 'Disetujui'", "u.status_akun = 'Aktif'", 'u.id
 $params = [$uid];
 
 $sql = "
-    SELECT t.id_tutor_mk, t.tarif_per_jam, u.nama, u.prodi, u.angkatan, m.kode_mk, u.foto_profil, m.nama_mk, t.id_user,
-           AVG(r.rating) AS rating, COUNT(r.id_ulasan_sesi) AS ulasan
+   SELECT t.id_tutor_mk, t.tarif_per_jam, u.nama, u.prodi, u.angkatan, u.foto_profil, m.kode_mk, m.nama_mk, t.id_user,
+           AVG(r.rating) AS rating, COUNT(r.id_ulasan_sesi) AS ulasan,
+           (SELECT COUNT(*)
+            FROM Jadwal_Tutor jt
+            WHERE jt.id_tutor_mk = t.id_tutor_mk
+              AND jt.status_slot = 'Tersedia'
+              AND TIMESTAMP(jt.tanggal, jt.jam_mulai) > NOW()) AS slot_tersedia
     FROM Tutor_Mata_Kuliah t
     JOIN Users u ON u.id_user = t.id_user
     JOIN Mata_Kuliah m ON m.id_mk = t.id_mk

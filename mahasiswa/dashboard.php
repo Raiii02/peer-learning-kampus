@@ -31,7 +31,13 @@ $stmt->execute([$uid]);
 $sesi = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $stmt = $conn->prepare("
-    SELECT t.id_tutor_mk, u.id_user AS id_tutor, u.nama, m.nama_mk, t.tarif_per_jam, AVG(r.rating) AS rating, COUNT(r.id_ulasan_sesi) AS ulasan
+    SELECT t.id_tutor_mk, u.id_user AS id_tutor, u.nama, m.nama_mk, t.tarif_per_jam,
+           AVG(r.rating) AS rating, COUNT(r.id_ulasan_sesi) AS ulasan,
+           (SELECT COUNT(*)
+            FROM Jadwal_Tutor jt
+            WHERE jt.id_tutor_mk = t.id_tutor_mk
+              AND jt.status_slot = 'Tersedia'
+              AND TIMESTAMP(jt.tanggal, jt.jam_mulai) > NOW()) AS slot_tersedia
     FROM Tutor_Mata_Kuliah t
     JOIN Users u ON u.id_user = t.id_user
     JOIN Mata_Kuliah m ON m.id_mk = t.id_mk
@@ -116,7 +122,15 @@ require_once __DIR__ . '/../components/header.php';
                         <p class="text-muted"><?= htmlspecialchars($t['nama_mk']) ?></p>
                         <p>⭐ <?= $t['rating'] ? number_format((float) $t['rating'], 1) : '-' ?> (<?= (int) $t['ulasan'] ?>)</p>
                         <p><?= $t['tarif_per_jam'] > 0 ? rupiah($t['tarif_per_jam']) . '/jam' : 'Gratis' ?></p>
-                        <a href="booking.php?id=<?= (int) $t['id_tutor_mk'] ?>" class="btn btn-primary btn-sm" style="margin-top:0.5rem;">Booking</a>
+                        <?php if ((int) ($t['slot_tersedia'] ?? 0) > 0): ?>
+                            <a href="booking.php?id=<?= (int) $t['id_tutor_mk'] ?>" class="btn btn-primary btn-sm" style="margin-top:0.5rem;">
+                                Booking (<?= (int) $t['slot_tersedia'] ?>)
+                            </a>
+                        <?php else: ?>
+                            <button type="button" class="btn btn-outline btn-sm" disabled style="margin-top:0.5rem; opacity:0.55; cursor:not-allowed;">
+                                Belum Ada Jadwal
+                            </button>
+                        <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
                 <?php if (!$tutor): ?><p class="text-muted">Belum ada tutor aktif.</p><?php endif; ?>

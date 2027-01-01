@@ -290,7 +290,8 @@ require_once __DIR__ . '/../components/header.php';
                             </div>
                             <div class="form-group" style="margin-bottom: 0;">
                                 <label class="form-label">Tanggal Tutoring *</label>
-                                <div id="available_dates_chips" style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.75rem;"></div>
+                                <input type="hidden" id="session_date" value="">
+                                <div id="available_dates_chips" style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.5rem;"></div>
                                 <span class="form-hint">Pilih tanggal untuk melihat jadwal tutor yang tersedia.</span>
                             </div>
                         </div>
@@ -345,21 +346,38 @@ require_once __DIR__ . '/../components/header.php';
     (function renderDateChips() {
         const wrap = document.getElementById('available_dates_chips');
         const dateInput = document.getElementById('session_date');
-        if (!wrap || !tutorSlots.length) return;
+        if (!wrap) return;
+        if (!tutorSlots.length) {
+            wrap.innerHTML = '<span class="text-muted">Belum ada tanggal tersedia saat ini.</span>';
+            return;
+        }
         const uniqueDates = [...new Set(tutorSlots.map(s => s.date))];
         wrap.innerHTML = uniqueDates.map(d => {
             const label = new Date(d + 'T00:00:00').toLocaleDateString('id-ID', {
                 weekday: 'short',
                 day: 'numeric',
-                month: 'short'
+                month: 'short',
+                year: 'numeric'
             });
             const count = tutorSlots.filter(s => s.date === d).length;
             return `<button type="button" class="btn btn-outline btn-sm" data-pick-date="${d}">${label} (${count})</button>`;
         }).join('');
         wrap.querySelectorAll('[data-pick-date]').forEach(btn => {
             btn.addEventListener('click', () => {
-                dateInput.value = btn.dataset.pickDate;
-                onDateSelected(btn.dataset.pickDate);
+                const picked = btn.dataset.pickDate;
+                const isActive = dateInput && dateInput.value === picked;
+
+                wrap.querySelectorAll('[data-pick-date]').forEach(b => b.className = 'btn btn-outline btn-sm');
+
+                if (isActive) {
+                    if (dateInput) dateInput.value = '';
+                    onDateSelected('');
+                    return;
+                }
+
+                btn.className = 'btn btn-primary btn-sm';
+                if (dateInput) dateInput.value = picked;
+                onDateSelected(picked);
             });
         });
     })();
@@ -415,17 +433,26 @@ require_once __DIR__ . '/../components/header.php';
     }
 
     function selectSlotCard(cardEl, slotId) {
+        const slotInput = document.getElementById('selected_jadwal_id');
+        const isActive = String(slotInput.value) === String(slotId);
+
         document.querySelectorAll('.slot-option-card').forEach(card => {
             card.style.borderColor = 'var(--border-color)';
             card.style.background = 'var(--bg-main)';
             const icon = card.querySelector('.slot-check-icon');
             if (icon) icon.style.display = 'none';
         });
+
+        if (isActive) {
+            slotInput.value = '';
+            return;
+        }
+
         cardEl.style.borderColor = 'var(--primary-color)';
         cardEl.style.background = 'var(--primary-light)';
         const checkIcon = cardEl.querySelector('.slot-check-icon');
         if (checkIcon) checkIcon.style.display = 'inline';
-        document.getElementById('selected_jadwal_id').value = slotId;
+        slotInput.value = slotId;
     }
 
     function validateBookingSubmission() {

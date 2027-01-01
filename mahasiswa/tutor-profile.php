@@ -43,7 +43,12 @@ $stmt = $conn->prepare("
         m.kode_mk,
         m.nama_mk,
         COALESCE(r.rating, 0) AS rating,
-        COALESCE(r.ulasan, 0) AS ulasan
+        COALESCE(r.ulasan, 0) AS ulasan,
+        (SELECT COUNT(*)
+         FROM Jadwal_Tutor jt
+         WHERE jt.id_tutor_mk = t.id_tutor_mk
+           AND jt.status_slot = 'Tersedia'
+           AND TIMESTAMP(jt.tanggal, jt.jam_mulai) > NOW()) AS slot_tersedia
     FROM Tutor_Mata_Kuliah t
     JOIN Mata_Kuliah m ON m.id_mk = t.id_mk
     LEFT JOIN (
@@ -207,11 +212,17 @@ require_once __DIR__ . '/../components/header.php';
                                 : 'Gratis' ?>
                         </p>
 
-                        <a href="booking.php?id=<?= (int)$mk['id_tutor_mk'] ?>"
-                            class="btn btn-primary"
-                            style="width:100%;">
-                            Booking Sesi
-                        </a>
+                        <?php if ((int) ($mk['slot_tersedia'] ?? 0) > 0): ?>
+                            <a href="booking.php?id=<?= (int) $mk['id_tutor_mk'] ?>"
+                                class="btn btn-primary"
+                                style="width:100%;">
+                                Booking Sesi (<?= (int) $mk['slot_tersedia'] ?>)
+                            </a>
+                        <?php else: ?>
+                            <button type="button" class="btn btn-outline" disabled style="width:100%; opacity:0.55; cursor:not-allowed;">
+                                Belum Ada Jadwal
+                            </button>
+                        <?php endif; ?>
 
                     </div>
                 <?php endforeach; ?>

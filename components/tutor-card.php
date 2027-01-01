@@ -53,10 +53,16 @@ $tutorPhotoUrl  = ($tutorPhotoPath !== '' && is_file($tutorPhotoPath)) ? '../' .
             Lihat Profil
         </a>
 
-        <a href="booking.php?id=<?= (int)$t['id_tutor_mk'] ?>"
-            class="btn btn-primary"
-            style="width:100%;">
-            Booking
-        </a>
+        <?php if ((int) ($t['slot_tersedia'] ?? 0) > 0): ?>
+            <a href="booking.php?id=<?= (int) $t['id_tutor_mk'] ?>"
+                class="btn btn-primary"
+                style="width:100%;">
+                Booking (<?= (int) $t['slot_tersedia'] ?> jadwal)
+            </a>
+        <?php else: ?>
+            <button type="button" class="btn btn-outline" disabled style="width:100%; opacity:0.55; cursor:not-allowed;">
+                Belum Ada Jadwal
+            </button>
+        <?php endif; ?>
     </div>
 </div>
