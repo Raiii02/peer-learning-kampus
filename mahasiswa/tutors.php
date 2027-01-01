@@ -1,6 +1,4 @@
 <?php
-
-/** Cari tutor (folder mahasiswa) */
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../config/session.php';
 
@@ -12,12 +10,11 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'mahasiswa') {
 }
 $uid = (int) $_SESSION['user_id'];
 
-// satu kartu = satu tutor untuk satu mata kuliah; filternya di browser
 $where  = ["t.status_verifikasi = 'Disetujui'", "u.status_akun = 'Aktif'", 'u.id_user <> ?'];
 $params = [$uid];
 
 $sql = "
-    SELECT t.id_tutor_mk, t.tarif_per_jam, u.nama, u.prodi, u.angkatan, m.kode_mk, m.nama_mk, t.id_user,
+    SELECT t.id_tutor_mk, t.tarif_per_jam, u.nama, u.prodi, u.angkatan, m.kode_mk, u.foto_profil, m.nama_mk, t.id_user,
            AVG(r.rating) AS rating, COUNT(r.id_ulasan_sesi) AS ulasan
     FROM Tutor_Mata_Kuliah t
     JOIN Users u ON u.id_user = t.id_user
@@ -26,7 +23,7 @@ $sql = "
     LEFT JOIN Sesi_Tutoring s ON s.id_jadwal = j.id_jadwal
     LEFT JOIN Ulasan_Sesi r ON r.id_sesi = s.id_sesi
     WHERE " . implode(' AND ', $where) . "
-    GROUP BY t.id_user, t.id_tutor_mk, t.tarif_per_jam, u.nama, u.prodi, u.angkatan, m.kode_mk, m.nama_mk
+    GROUP BY t.id_user, t.id_tutor_mk, t.tarif_per_jam, u.nama, u.prodi, u.angkatan, u.foto_profil, m.kode_mk, m.nama_mk
 ";
 $stmt = $conn->prepare("$sql ORDER BY rating DESC, ulasan DESC, u.nama");
 $stmt->execute($params);

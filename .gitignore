@@ -4,3 +4,4 @@ uploads/avatars/*
 !uploads/avatars/.htaccess
 uploads/bukti_nilai/*
 uploads/materi/*
+notes.text

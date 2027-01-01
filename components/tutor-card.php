@@ -1,12 +1,18 @@
 <?php
 
 /** Kartu tutor: membutuhkan data dari query tutors.php */
+$tutorPhotoPath = !empty($t['foto_profil']) ? dirname(__DIR__) . '/' . ltrim($t['foto_profil'], '/') : '';
+$tutorPhotoUrl  = ($tutorPhotoPath !== '' && is_file($tutorPhotoPath)) ? '../' . ltrim($t['foto_profil'], '/') : '';
 ?>
 
 <div class="card tutor-card" style="display:flex; flex-direction:column; justify-content:space-between; height:100%; padding:1.5rem; text-align:center;">
     <div>
-        <div style="width:72px; height:72px; margin:0 auto 1rem; border-radius:50%; border:3px solid var(--primary-color); display:flex; align-items:center; justify-content:center; font-size:1.75rem; font-weight:700; color:var(--text-main);">
-            <?= htmlspecialchars(strtoupper(substr($t['nama'], 0, 1))) ?>
+        <div style="width:72px; height:72px; margin:0 auto 1rem; border-radius:50%; border:3px solid var(--primary-color); overflow:hidden; display:flex; align-items:center; justify-content:center; font-size:1.75rem; font-weight:700; color:var(--text-main);">
+            <?php if ($tutorPhotoUrl !== ''): ?>
+                <img src="<?= htmlspecialchars($tutorPhotoUrl, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($t['nama'], ENT_QUOTES, 'UTF-8') ?>" style="width:100%; height:100%; object-fit:cover; display:block;">
+            <?php else: ?>
+                <?= htmlspecialchars(strtoupper(substr($t['nama'], 0, 1))) ?>
+            <?php endif; ?>
         </div>
 
         <h4 style="margin-bottom:0.35rem; color:var(--text-main);">

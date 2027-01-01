@@ -19,7 +19,7 @@ if ($idTutor <= 0 || $idTutor === $uid) {
 
 // Ambil data profil tutor
 $stmt = $conn->prepare("
-    SELECT id_user, nama, email, prodi, angkatan
+    SELECT id_user, nama, email, prodi, angkatan, foto_profil
     FROM Users
     WHERE id_user = ?
       AND role = 'Mahasiswa'
@@ -110,12 +110,17 @@ require_once __DIR__ . '/../components/header.php';
         <div class="card" style="padding:2rem; margin-bottom:1.5rem;">
             <div style="display:flex; align-items:center; gap:1.5rem; flex-wrap:wrap;">
 
+                <?php
+                $tutorPhotoPath = !empty($tutor['foto_profil']) ? dirname(__DIR__) . '/' . ltrim($tutor['foto_profil'], '/') : '';
+                $tutorPhotoUrl  = ($tutorPhotoPath !== '' && is_file($tutorPhotoPath)) ? '../' . ltrim($tutor['foto_profil'], '/') : '';
+                ?>
                 <div style="
                     width:90px;
                     height:90px;
                     min-width:90px;
                     border-radius:50%;
                     border:3px solid var(--primary-color);
+                    overflow:hidden;
                     display:flex;
                     align-items:center;
                     justify-content:center;
@@ -123,7 +128,11 @@ require_once __DIR__ . '/../components/header.php';
                     font-weight:700;
                     color:var(--text-main);
                 ">
-                    <?= htmlspecialchars(strtoupper(substr($tutor['nama'], 0, 1))) ?>
+                    <?php if ($tutorPhotoUrl !== ''): ?>
+                        <img src="<?= htmlspecialchars($tutorPhotoUrl, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($tutor['nama'], ENT_QUOTES, 'UTF-8') ?>" style="width:100%; height:100%; object-fit:cover; display:block;">
+                    <?php else: ?>
+                        <?= htmlspecialchars(strtoupper(substr($tutor['nama'], 0, 1))) ?>
+                    <?php endif; ?>
                 </div>
 
                 <div>
