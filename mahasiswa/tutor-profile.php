@@ -35,7 +35,6 @@ if (!$tutor) {
     exit;
 }
 
-// Ambil seluruh mata kuliah tutor yang sudah disetujui
 $stmt = $conn->prepare("
     SELECT
         t.id_tutor_mk,
@@ -70,7 +69,6 @@ if (!$matkulTutor) {
     exit;
 }
 
-// Ambil jadwal tersedia dari seluruh mata kuliah tutor
 $stmt = $conn->prepare("
     SELECT
         j.tanggal,
@@ -90,6 +88,22 @@ $stmt = $conn->prepare("
 $stmt->bind_param('i', $idTutor);
 $stmt->execute();
 $jadwalTutor = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+$stmt = $conn->prepare("
+    SELECT r.rating, r.komentar, r.created_at, p.nama AS peserta, m.nama_mk
+    FROM Ulasan_Sesi r
+    JOIN Sesi_Tutoring s ON s.id_sesi = r.id_sesi
+    JOIN Jadwal_Tutor j ON j.id_jadwal = s.id_jadwal
+    JOIN Tutor_Mata_Kuliah t ON t.id_tutor_mk = j.id_tutor_mk
+    JOIN Mata_Kuliah m ON m.id_mk = t.id_mk
+    JOIN Users p ON p.id_user = s.id_peserta
+    WHERE t.id_user = ?
+    ORDER BY r.created_at DESC
+    LIMIT 15
+");
+$stmt->bind_param('i', $idTutor);
+$stmt->execute();
+$ulasanList = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $pageTitle = 'Profil Tutor - PEERS';
 $navTitle = 'Profil Tutor';
@@ -242,6 +256,26 @@ require_once __DIR__ . '/../components/header.php';
                             <?php endforeach; ?>
                         </tbody>
                     </table>
+                </div>
+
+                <div class="card" style="padding:1.5rem; margin-top:1.5rem;">
+                    <h3 style="margin-bottom:1rem;">Ulasan Peserta (<?= count($ulasanList) ?>)</h3>
+                    <?php if ($ulasanList): ?>
+                        <div style="display:grid; gap:0.85rem;">
+                            <?php foreach ($ulasanList as $u): ?>
+                                <div style="border:1px solid var(--border-color); border-radius:10px; padding:0.9rem;">
+                                    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+                                        <strong><?= htmlspecialchars($u['peserta']) ?></strong>
+                                        <span style="color:var(--warning-color); font-weight:700;">★ <?= (int) $u['rating'] ?>/5</span>
+                                    </div>
+                                    <small class="text-muted"><?= htmlspecialchars($u['nama_mk']) ?> · <?= date('d M Y', strtotime($u['created_at'])) ?></small>
+                                    <p style="margin:0.45rem 0 0;"><?= $u['komentar'] ? nl2br(htmlspecialchars($u['komentar'])) : '<em class="text-muted">Tidak ada komentar.</em>' ?></p>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php else: ?>
+                        <p class="text-muted" style="margin:0;">Belum ada ulasan dari peserta.</p>
+                    <?php endif; ?>
                 </div>
 
             <?php else: ?>
