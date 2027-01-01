@@ -2,8 +2,12 @@
   "use strict";
 
   const script = document.currentScript;
-  const apiUrl = script?.dataset.api || ((window.BASE_URL || "/peer_learning/") + "api/api.php");
-  const inboxUrl = script?.dataset.inbox || ((window.BASE_URL || "/peer_learning/") + "mahasiswa/notifications.php");
+  const apiUrl =
+    script?.dataset.api ||
+    (window.BASE_URL || "/peer_learning/") + "api/api.php";
+  const inboxUrl =
+    script?.dataset.inbox ||
+    (window.BASE_URL || "/peer_learning/") + "mahasiswa/notifications.php";
   const INTERVAL = 5000;
 
   let timer = null;
@@ -19,7 +23,8 @@
 
   function parseTimestampSec(dtOrTs) {
     if (typeof dtOrTs === "number" && !isNaN(dtOrTs)) return dtOrTs;
-    if (typeof dtOrTs === "string" && /^\d+$/.test(dtOrTs.trim())) return Number(dtOrTs.trim());
+    if (typeof dtOrTs === "string" && /^\d+$/.test(dtOrTs.trim()))
+      return Number(dtOrTs.trim());
     if (!dtOrTs) return null;
     // Perlakukan string YYYY-MM-DD HH:MM:SS sebagai WIB (+07:00)
     const iso = String(dtOrTs).trim().replace(" ", "T");
@@ -40,11 +45,30 @@
     if (diff < 86400) return `${Math.floor(diff / 3600)} jam lalu`;
     if (diff < 172800) {
       const d = new Date(ts * 1000);
-      return "Kemarin, " + d.toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
+      return (
+        "Kemarin, " +
+        d.toLocaleTimeString("id-ID", {
+          timeZone: "Asia/Jakarta",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      );
     }
     const d = new Date(ts * 1000);
-    return d.toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "short", year: "numeric" }) +
-      ", " + d.toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
+    return (
+      d.toLocaleDateString("id-ID", {
+        timeZone: "Asia/Jakarta",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      }) +
+      ", " +
+      d.toLocaleTimeString("id-ID", {
+        timeZone: "Asia/Jakarta",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    );
   }
 
   function refreshAllRelativeTimes() {
@@ -66,18 +90,30 @@
   }
 
   function showMiniToast(title, msg, type = "info") {
-    const border = type === "error" ? "#ef4444" : (type === "success" ? "#16a34a" : "#0284c7");
+    const border =
+      type === "error" ? "#ef4444" : type === "success" ? "#16a34a" : "#0284c7";
     const toast = document.createElement("div");
     toast.style.cssText = [
-      "position:fixed", "bottom:20px", "right:20px", "z-index:9999",
-      "background:#0f172a", "color:#fff", "padding:12px 16px",
-      "border-radius:14px", "max-width:340px", "font-size:0.85rem",
+      "position:fixed",
+      "bottom:20px",
+      "right:20px",
+      "z-index:9999",
+      "background:#0f172a",
+      "color:#fff",
+      "padding:12px 16px",
+      "border-radius:14px",
+      "max-width:340px",
+      "font-size:0.85rem",
       "box-shadow:0 16px 32px rgba(15,23,42,0.28)",
-      `border-left:4px solid ${border}`, "opacity:0", "transition:opacity .25s ease"
+      `border-left:4px solid ${border}`,
+      "opacity:0",
+      "transition:opacity .25s ease",
     ].join(";");
     toast.innerHTML = `<strong style="display:block;margin-bottom:2px;">${escHtml(title)}</strong><span style="color:#cbd5e1;">${escHtml(msg)}</span>`;
     document.body.appendChild(toast);
-    requestAnimationFrame(() => { toast.style.opacity = "1"; });
+    requestAnimationFrame(() => {
+      toast.style.opacity = "1";
+    });
     setTimeout(() => {
       toast.style.opacity = "0";
       setTimeout(() => toast.remove(), 300);
@@ -89,24 +125,29 @@
     if (!list) return;
 
     if (!Array.isArray(items) || items.length === 0) {
-      list.innerHTML = '<p class="text-muted" style="font-size:0.85rem;text-align:center;margin:0.75rem 0;">Belum ada notifikasi.</p>';
+      list.innerHTML =
+        '<p class="text-muted" style="font-size:0.85rem;text-align:center;margin:0.75rem 0;">Belum ada notifikasi.</p>';
       return;
     }
 
-    list.innerHTML = items.map((rn) => {
-      const read = Number(rn.sudah_dibaca) === 1;
-      const bg = read ? "transparent" : "#f0fdf4";
-      const border = read ? "transparent" : "#dcfce7";
-      const tsAttr = rn.created_ts ? `data-ts="${escHtml(String(rn.created_ts))}"` : `data-time="${escHtml(rn.created_at)}"`;
-      const rel = formatRelativeTime(rn.created_ts || rn.created_at);
-      return `
+    list.innerHTML = items
+      .map((rn) => {
+        const read = Number(rn.sudah_dibaca) === 1;
+        const bg = read ? "transparent" : "#f0fdf4";
+        const border = read ? "transparent" : "#dcfce7";
+        const tsAttr = rn.created_ts
+          ? `data-ts="${escHtml(String(rn.created_ts))}"`
+          : `data-time="${escHtml(rn.created_at)}"`;
+        const rel = formatRelativeTime(rn.created_ts || rn.created_at);
+        return `
         <a href="${escHtml(inboxUrl)}" style="padding:0.6rem 0.7rem;border-radius:12px;background:${bg};border:1px solid ${border};text-decoration:none;display:block;">
           <div style="font-weight:700;font-size:0.84rem;color:#0f172a;">${escHtml(rn.judul)}</div>
           <div style="font-size:0.78rem;color:#5b6b7c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(rn.pesan)}</div>
           <div ${tsAttr} style="font-size:0.7rem;color:#94a3b8;margin-top:0.2rem;">${escHtml(rel)}</div>
         </a>
       `;
-    }).join("");
+      })
+      .join("");
   }
 
   function updatePage(data) {
@@ -116,9 +157,17 @@
 
     const unread = Number(data.notifications?.unread ?? 0);
 
-    if (lastUnread !== null && unread > lastUnread && data.notifications?.items?.[0]) {
+    if (
+      lastUnread !== null &&
+      unread > lastUnread &&
+      data.notifications?.items?.[0]
+    ) {
       const newest = data.notifications.items[0];
-      showMiniToast(newest.judul || "Notifikasi baru", newest.pesan || "", "info");
+      showMiniToast(
+        newest.judul || "Notifikasi baru",
+        newest.pesan || "",
+        "info",
+      );
     }
     lastUnread = unread;
 
@@ -127,11 +176,23 @@
     refreshAllRelativeTimes();
 
     if (data.role === "Admin") {
-      setBadge('[data-realtime="admin-pending-tutors"]', data.admin?.pending_tutors ?? 0);
-      setBadge('[data-realtime="admin-pending-materials"]', data.admin?.pending_materials ?? 0);
-      setBadge('[data-realtime="admin-pending-withdrawals"]', data.admin?.pending_withdrawals ?? 0);
+      setBadge(
+        '[data-realtime="admin-pending-tutors"]',
+        data.admin?.pending_tutors ?? 0,
+      );
+      setBadge(
+        '[data-realtime="admin-pending-materials"]',
+        data.admin?.pending_materials ?? 0,
+      );
+      setBadge(
+        '[data-realtime="admin-pending-withdrawals"]',
+        data.admin?.pending_withdrawals ?? 0,
+      );
     } else if (data.role === "Mahasiswa") {
-      setBadge('[data-realtime="tutor-incoming"]', data.tutoring?.incoming ?? 0);
+      setBadge(
+        '[data-realtime="tutor-incoming"]',
+        data.tutoring?.incoming ?? 0,
+      );
       setBadge('[data-realtime="tutoring-active"]', data.tutoring?.active ?? 0);
     }
 
@@ -146,12 +207,13 @@
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
-        headers: { Accept: "application/json" }
+        headers: { Accept: "application/json" },
       });
 
       if (res.status === 401) {
         stopRealtime();
-        window.location.href = (window.BASE_URL || "/peer_learning/") + "index.php?timeout=1";
+        window.location.href =
+          (window.BASE_URL || "/peer_learning/") + "index.php?timeout=1";
         return;
       }
 
@@ -188,24 +250,23 @@
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body
+        body,
       });
       if (res.ok) {
         lastUnread = 0;
         setBadge('[data-realtime="notifications-unread"]', 0);
         fetchRealtime();
-        showMiniToast("Berhasil", "Semua notifikasi ditandai sudah dibaca.", "success");
+        showMiniToast(
+          "Berhasil",
+          "Semua notifikasi ditandai sudah dibaca.",
+          "success",
+        );
       }
     } finally {
       btn.disabled = false;
     }
   });
 
-  // =========================================================================
-  // FULL TANPA-REFRESH: Semua form POST aksi (Approve, Tolak, Setuju, Hapus,
-  // Terima, Selesai, Tandai Dibaca, dll.) di dalam .dashboard-main otomatis
-  // dikirim via AJAX & bagian konten langsung di-update di tempat!
-  // =========================================================================
   document.addEventListener("submit", async (e) => {
     const form = e.target;
     if (!(form instanceof HTMLFormElement)) return;
@@ -237,7 +298,7 @@
       const res = await fetch(actionUrl, {
         method: "POST",
         credentials: "same-origin",
-        body: formData
+        body: formData,
       });
 
       const html = await res.text();
@@ -274,40 +335,44 @@
 
   // Auto live-search & live-filter untuk SEMUA tabel (.table) tanpa refresh
   function initInstantTableFilters() {
-    document.querySelectorAll(".dashboard-main table.table").forEach((table) => {
-      const tbody = table.querySelector("tbody");
-      if (!tbody || tbody.rows.length < 2) return;
-      if (table.dataset.filterAttached === "1") return;
-      table.dataset.filterAttached = "1";
+    document
+      .querySelectorAll(".dashboard-main table.table")
+      .forEach((table) => {
+        if (table.hasAttribute("data-no-filter")) return;
+        const tbody = table.querySelector("tbody");
+        if (!tbody || tbody.rows.length < 2) return;
+        if (table.dataset.filterAttached === "1") return;
+        table.dataset.filterAttached = "1";
 
-      const bar = document.createElement("div");
-      bar.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.85rem;";
+        const bar = document.createElement("div");
+        bar.style.cssText =
+          "display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin:0.85rem 0 0.85rem;";
 
-      const input = document.createElement("input");
-      input.type = "search";
-      input.className = "form-control";
-      input.placeholder = "Cari cepat di tabel ini (tanpa refresh)...";
-      input.style.cssText = "max-width:300px;padding:0.42rem 0.85rem !important;font-size:0.85rem;";
+        const input = document.createElement("input");
+        input.type = "search";
+        input.className = "form-control";
+        input.placeholder = "Cari cepat di tabel...";
+        input.style.cssText =
+          "max-width:260px;padding:0.45rem 0.9rem !important;font-size:0.85rem;";
+        const counter = document.createElement("small");
+        counter.className = "text-muted";
+        const total = tbody.rows.length;
+        counter.textContent = `Menampilkan ${total} dari ${total} data`;
 
-      const counter = document.createElement("small");
-      counter.className = "text-muted";
-      const total = tbody.rows.length;
-      counter.textContent = `Menampilkan ${total} dari ${total} data`;
-
-      input.addEventListener("input", () => {
-        const q = input.value.trim().toLowerCase();
-        let shown = 0;
-        Array.from(tbody.rows).forEach((row) => {
-          const match = !q || row.textContent.toLowerCase().includes(q);
-          row.style.display = match ? "" : "none";
-          if (match) shown++;
+        input.addEventListener("input", () => {
+          const q = input.value.trim().toLowerCase();
+          let shown = 0;
+          Array.from(tbody.rows).forEach((row) => {
+            const match = !q || row.textContent.toLowerCase().includes(q);
+            row.style.display = match ? "" : "none";
+            if (match) shown++;
+          });
+          counter.textContent = `Menampilkan ${shown} dari ${total} data`;
         });
-        counter.textContent = `Menampilkan ${shown} dari ${total} data`;
-      });
 
-      bar.append(input, counter);
-      table.parentNode.insertBefore(bar, table);
-    });
+        bar.append(input, counter);
+        table.parentNode.insertBefore(bar, table);
+      });
   }
 
   document.addEventListener("visibilitychange", () => {

@@ -529,3 +529,221 @@ code {
   flex-shrink: 0 !important;
   overflow: hidden;
 }
+
+/* ---------- TUTOR SESSIONS ---------- */
+.sessions-grid {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.session-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.session-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.session-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.session-inline-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.session-inline-row {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.session-eval {
+  padding-top: 0.85rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.session-eval-badges {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.6rem;
+}
+
+.session-eval-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 0.5rem;
+  align-items: end;
+}
+
+.session-warning-text {
+  color: #b45309;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.session-empty {
+  text-align: center;
+  padding: 3rem 1.5rem;
+  margin-top: 1.25rem;
+}
+
+/* === Admin Withdrawals === */
+.wd-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-width: 210px;
+}
+.wd-actions .btn {
+    width: 100%;
+    white-space: nowrap;
+    justify-content: center;
+}
+.wd-reject summary {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #dc2626;
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    text-align: center;
+    padding: 0.2rem 0;
+}
+.wd-reject summary::-webkit-details-marker {
+    display: none;
+}
+.wd-reject summary::before {
+    content: '▸ ';
+}
+.wd-reject[open] summary::before {
+    content: '▾ ';
+}
+.wd-reject-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin-top: 0.35rem;
+    padding-top: 0.45rem;
+    border-top: 1px dashed #e5e7eb;
+}
+.wd-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(2px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    z-index: 10000;
+}
+.wd-modal-backdrop.open {
+    display: flex;
+}
+.wd-modal {
+    width: 100%;
+    max-width: 400px;
+    background: #fff;
+    border-radius: 18px;
+    padding: 1.4rem;
+    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25);
+    animation: wdPop .18s ease-out;
+}
+@keyframes wdPop {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+}
+.wd-modal h4 {
+    margin: 0 0 0.45rem;
+    font-size: 1.05rem;
+    color: #0f172a;
+}
+.wd-modal p {
+    margin: 0 0 1.2rem;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: #475569;
+}
+.wd-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.55rem;
+}
+
+/* === Tutor Sessions === */
+.session-card {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    background: #fff;
+}
+.session-card + .session-card {
+    margin-top: 1rem;
+}
+.session-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+.session-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+}
+.session-box-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 0.45rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+.grade-pills {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.grade-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    background: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+}
+.grade-pill.delta-neg {
+    background: #fef2f2;
+    color: #991b1b;
+    border-color: #fecaca;
+}
+.grade-pill.delta-flat {
+    background: #f1f5f9;
+    color: #334155;
+    border-color: #cbd5e1;
+}

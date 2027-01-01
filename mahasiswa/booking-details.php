@@ -86,16 +86,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['flash']['error'] = 'Pilih rating 1 sampai 5.';
         }
     } elseif ($aksi === 'hasil' && in_array($b['status'], ['Diterima', 'Selesai'], true)) {
-        $tahap = in_array($_POST['tahap'] ?? '', ['Sebelum', 'Sesudah'], true) ? $_POST['tahap'] : 'Sebelum';
+        $tahap = in_array($_POST['tahap'] ?? '', ['Sebelum', 'Sesudah'], true) ? $_POST['tahap'] : '';
         $jenis = in_array($_POST['jenis_asesmen'] ?? '', ['Kuis', 'Tugas', 'UTS', 'Mini-tes'], true) ? $_POST['jenis_asesmen'] : 'Mini-tes';
         $nilai = max(0, min(100, (float) ($_POST['nilai'] ?? 0)));
         $tgl   = $_POST['tanggal'] ?? date('Y-m-d');
-        $conn->prepare("
-            INSERT INTO Hasil_Belajar (id_sesi, tahap, jenis_asesmen, nilai, tanggal)
-            VALUES (?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE nilai = VALUES(nilai), tanggal = VALUES(tanggal)
-        ")->execute([$id, $tahap, $jenis, $nilai, $tgl]);
-        $_SESSION['flash']['success'] = 'Nilai hasil belajar disimpan.';
+
+        $cekSt = $conn->prepare("SELECT tahap FROM Hasil_Belajar WHERE id_sesi = ?");
+        $cekSt->execute([$id]);
+        $existing = array_column($cekSt->get_result()->fetch_all(MYSQLI_ASSOC), 'tahap');
+        $hasPre   = in_array('Sebelum', $existing, true);
+        $hasPost  = in_array('Sesudah', $existing, true);
+
+        if ($hasPre && $hasPost) {
+            $_SESSION['flash']['error'] = 'Nilai Sebelum & Sesudah sudah lengkap dan terkunci.';
+        } elseif ($tahap === 'Sebelum') {
+            if ($hasPre) {
+                $_SESSION['flash']['error'] = 'Nilai tahap Sebelum sudah pernah diisi.';
+            } else {
+                $conn->prepare("INSERT INTO Hasil_Belajar (id_sesi, tahap, jenis_asesmen, nilai, tanggal) VALUES (?, 'Sebelum', ?, ?, ?)")
+                    ->execute([$id, $jenis, $nilai, $tgl]);
+                $_SESSION['flash']['success'] = 'Nilai Sebelum sesi berhasil disimpan.';
+            }
+        } elseif ($tahap === 'Sesudah') {
+            if ($b['status'] !== 'Selesai') {
+                $_SESSION['flash']['error'] = 'Sesi harus berstatus Selesai terlebih dahulu untuk mengisi Nilai Sesudah.';
+            } elseif (!$hasPre) {
+                $_SESSION['flash']['error'] = 'Isi Nilai Sebelum terlebih dahulu sebelum menginput Nilai Sesudah.';
+            } elseif ($hasPost) {
+                $_SESSION['flash']['error'] = 'Nilai tahap Sesudah sudah pernah diisi.';
+            } else {
+                $conn->prepare("INSERT INTO Hasil_Belajar (id_sesi, tahap, jenis_asesmen, nilai, tanggal) VALUES (?, 'Sesudah', ?, ?, ?)")
+                    ->execute([$id, $jenis, $nilai, $tgl]);
+                $_SESSION['flash']['success'] = 'Nilai Sesudah sesi berhasil disimpan.';
+            }
+        } else {
+            $_SESSION['flash']['error'] = 'Tahap penilaian tidak valid.';
+        }
     }
 
     header("Location: booking-details.php?id=$id");
@@ -334,10 +360,20 @@ require_once __DIR__ . '/../components/header.php';
             <?php endif; ?>
 
             <?php if (in_array($b['status'], ['Diterima', 'Selesai'], true)): ?>
+                <?php
+                $hasilMap   = [];
+                foreach ($hasilList as $h) {
+                    $hasilMap[$h['tahap']] = $h;
+                }
+                $hasSebelum = isset($hasilMap['Sebelum']);
+                $hasSesudah = isset($hasilMap['Sesudah']);
+                $lengkap    = $hasSebelum && $hasSesudah;
+                $isSelesai  = ($b['status'] === 'Selesai');
+                ?>
                 <div class="card" style="max-width:780px; overflow-x:auto;">
                     <h3>📈 Hasil Belajar (Sebelum vs Sesudah)</h3>
                     <?php if ($hasilList): ?>
-                        <table class="table" style="margin:0.75rem 0 1.25rem;">
+                        <table class="table" data-no-filter style="margin:0.85rem 0 1rem;">
                             <thead>
                                 <tr>
                                     <th>Tahap</th>
@@ -358,25 +394,60 @@ require_once __DIR__ . '/../components/header.php';
                             </tbody>
                         </table>
                     <?php else: ?>
-                        <p class="text-muted">Belum ada nilai hasil belajar tercatat.</p>
+                        <p class="text-muted" style="margin-top:0.5rem;">Belum ada nilai hasil belajar tercatat.</p>
                     <?php endif; ?>
-                    <form method="POST" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:0.75rem; align-items:end; margin-top:1rem;">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
-                        <input type="hidden" name="aksi" value="hasil">
-                        <div class="form-group" style="margin:0;"><label>Tahap</label><select name="tahap" class="form-control">
-                                <option>Sebelum</option>
-                                <option>Sesudah</option>
-                            </select></div>
-                        <div class="form-group" style="margin:0;"><label>Asesmen</label><select name="jenis_asesmen" class="form-control">
-                                <option>Kuis</option>
-                                <option>Tugas</option>
-                                <option>UTS</option>
-                                <option>Mini-tes</option>
-                            </select></div>
-                        <div class="form-group" style="margin:0;"><label>Nilai (0–100)</label><input type="number" name="nilai" min="0" max="100" step="0.5" class="form-control" required></div>
-                        <div class="form-group" style="margin:0;"><label>Tanggal</label><input type="date" name="tanggal" value="<?= date('Y-m-d') ?>" class="form-control" required></div>
-                        <button type="submit" class="btn btn-primary">Simpan Nilai</button>
-                    </form>
+
+                    <?php if ($lengkap): ?>
+                        <?php
+                        $delta  = (float) $hasilMap['Sesudah']['nilai'] - (float) $hasilMap['Sebelum']['nilai'];
+                        $dClass = $delta > 0 ? 'badge-success' : ($delta < 0 ? 'badge-danger' : 'badge-secondary');
+                        $dSign  = $delta > 0 ? '+' : '';
+                        ?>
+                        <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap; margin-top:0.5rem;">
+                            <span class="badge <?= $dClass ?>">Selisih: <?= $dSign . number_format($delta, 1) ?> poin</span>
+                        </div>
+                    <?php elseif (!$isSelesai && $hasSebelum): ?>
+                        <small class="text-muted">Nilai Sebelum sudah tersimpan. Nilai Sesudah bisa diisi setelah sesi ditandai <strong>Selesai</strong>.</small>
+                    <?php else:
+                        $targetTahap = !$hasSebelum ? 'Sebelum' : 'Sesudah';
+                    ?>
+                        <small class="text-muted" style="display:block; margin:0.5rem 0 0.65rem;">
+                            <?php if (!$hasSebelum && $isSelesai): ?>
+                                Isi <strong>Nilai Sebelum</strong> terlebih dahulu sebelum menginput Nilai Sesudah.
+                            <?php elseif (!$hasSebelum): ?>
+                                Catat nilai sebelum sesi (opsional).
+                            <?php else: ?>
+                                Sesi sudah selesai — silakan input <strong>Nilai Sesudah</strong>.
+                            <?php endif; ?>
+                        </small>
+                        <form method="POST" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:0.75rem; align-items:end;">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+                            <input type="hidden" name="aksi" value="hasil">
+                            <input type="hidden" name="tahap" value="<?= $targetTahap ?>">
+                            <div class="form-group" style="margin:0;">
+                                <label>Tahap</label>
+                                <input type="text" class="form-control" value="<?= $targetTahap ?>" disabled>
+                            </div>
+                            <div class="form-group" style="margin:0;">
+                                <label>Asesmen</label>
+                                <select name="jenis_asesmen" class="form-control">
+                                    <option>Kuis</option>
+                                    <option>Tugas</option>
+                                    <option>UTS</option>
+                                    <option>Mini-tes</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin:0;">
+                                <label>Nilai (0–100)</label>
+                                <input type="number" name="nilai" min="0" max="100" step="0.5" placeholder="0–100" class="form-control" required>
+                            </div>
+                            <div class="form-group" style="margin:0;">
+                                <label>Tanggal</label>
+                                <input type="date" name="tanggal" value="<?= date('Y-m-d') ?>" class="form-control" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Simpan Nilai <?= $targetTahap ?></button>
+                        </form>
+                    <?php endif; ?>
                 </div>
             <?php endif; ?>
         </div>

@@ -5,6 +5,27 @@ require_role('mahasiswa');
 $uid   = (int) $_SESSION['user_id'];
 $token = csrf_token();
 
+function extract_session_url(string $text): ?string
+{
+    if (preg_match('/https:\/\/[^\s<>"\']+/i', $text, $m)) {
+        $url = rtrim($m[0], '.,;)');
+        if (filter_var($url, FILTER_VALIDATE_URL)) {
+            return $url;
+        }
+    }
+    return null;
+}
+
+function is_session_lokasi_valid(string $metode, string $text): bool
+{
+    $text = trim($text);
+    if ($text === '') return false;
+    if ($metode === 'Daring') {
+        return extract_session_url($text) !== null;
+    }
+    return mb_strlen($text) >= 3;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_sesi'])) {
     verify_csrf();
     $idSesi = (int) $_POST['id_sesi'];
@@ -24,9 +45,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_sesi'])) {
     if ($sesi) {
         if ($aksi === 'update_lokasi' && $sesi['status'] === 'Diterima') {
             $lokasi = trim($_POST['lokasi_sesi'] ?? '');
-            if ($sesi['metode'] === 'Daring' && ($lokasi === '' || !filter_var($lokasi, FILTER_VALIDATE_URL) || !preg_match('/^https?:\/\//i', $lokasi))) {
+            if ($sesi['metode'] === 'Daring' && extract_session_url($lokasi) === null) {
                 $_SESSION['flash']['error'] = 'Link pertemuan Daring harus berupa URL valid (diawali https://).';
-            } elseif ($lokasi === '') {
+            } elseif ($sesi['metode'] !== 'Daring' && mb_strlen($lokasi) < 3) {
                 $_SESSION['flash']['error'] = 'Lokasi atau ruangan tidak boleh kosong.';
             } else {
                 $conn->prepare("UPDATE Sesi_Tutoring SET catatan_tutor = ? WHERE id_sesi = ?")
@@ -37,29 +58,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_sesi'])) {
                 $_SESSION['flash']['success'] = 'Link / lokasi sesi berhasil diperbarui & peserta diberi notifikasi.';
             }
         } elseif ($aksi === 'selesai' && $sesi['status'] === 'Diterima') {
-            $catatan = trim($_POST['catatan_tutor'] ?? '');
-            $conn->prepare("UPDATE Sesi_Tutoring SET status = 'Selesai', catatan_tutor = ? WHERE id_sesi = ?")
-                ->execute([$catatan ?: $sesi['catatan_tutor'], $idSesi]);
-            $conn->prepare("INSERT INTO Notifikasi (id_user, id_sesi, judul, pesan) VALUES (?, ?, 'Sesi tutoring selesai', 'Sesi telah ditandai selesai oleh tutor. Jangan lupa beri ulasan!')")
-                ->execute([$sesi['id_peserta'], $idSesi]);
-            $_SESSION['flash']['success'] = 'Sesi ditandai selesai!';
+            $lokasiSaatIni = trim((string) ($sesi['catatan_tutor'] ?? ''));
+            if (!is_session_lokasi_valid($sesi['metode'], $lokasiSaatIni)) {
+                $_SESSION['flash']['error'] = $sesi['metode'] === 'Daring'
+                    ? 'Simpan link Zoom/Meet (https://...) terlebih dahulu sebelum menandai sesi Selesai.'
+                    : 'Simpan lokasi/ruangan pertemuan terlebih dahulu sebelum menandai sesi Selesai.';
+            } else {
+                $catatan = trim($_POST['catatan_tutor'] ?? '');
+                $conn->prepare("UPDATE Sesi_Tutoring SET status = 'Selesai', catatan_tutor = ? WHERE id_sesi = ?")
+                    ->execute([$catatan !== '' ? $catatan : $lokasiSaatIni, $idSesi]);
+                $conn->prepare("INSERT INTO Notifikasi (id_user, id_sesi, judul, pesan) VALUES (?, ?, 'Sesi tutoring selesai', 'Sesi telah ditandai selesai oleh tutor. Jangan lupa beri ulasan!')")
+                    ->execute([$sesi['id_peserta'], $idSesi]);
+                $_SESSION['flash']['success'] = 'Sesi ditandai selesai!';
+            }
         } elseif ($aksi === 'hasil' && in_array($sesi['status'], ['Diterima', 'Selesai'], true)) {
-            $tahap = in_array($_POST['tahap'] ?? '', ['Sebelum', 'Sesudah'], true) ? $_POST['tahap'] : 'Sesudah';
+            $tahap = in_array($_POST['tahap'] ?? '', ['Sebelum', 'Sesudah'], true) ? $_POST['tahap'] : '';
             $jenis = in_array($_POST['jenis_asesmen'] ?? '', ['Kuis', 'Tugas', 'UTS', 'Mini-tes'], true) ? $_POST['jenis_asesmen'] : 'Mini-tes';
             $nilai = max(0, min(100, (float) ($_POST['nilai'] ?? 0)));
-            $cekExist = $conn->prepare("SELECT 1 FROM Hasil_Belajar WHERE id_sesi = ? AND tahap = ? LIMIT 1");
-            $cekExist->execute([$idSesi, $tahap]);
-            if ($cekExist->get_result()->fetch_row()) {
-                $_SESSION['flash']['error'] = "Nilai tahap $tahap sudah pernah diisi.";
-                header('Location: sessions.php');
-                exit;
+
+            $cekSt = $conn->prepare("SELECT tahap FROM Hasil_Belajar WHERE id_sesi = ?");
+            $cekSt->execute([$idSesi]);
+            $existing = array_column($cekSt->get_result()->fetch_all(MYSQLI_ASSOC), 'tahap');
+            $hasPre   = in_array('Sebelum', $existing, true);
+            $hasPost  = in_array('Sesudah', $existing, true);
+
+            if ($hasPre && $hasPost) {
+                $_SESSION['flash']['error'] = 'Nilai Sebelum & Sesudah sudah lengkap dan terkunci.';
+            } elseif ($tahap === 'Sebelum') {
+                if ($hasPre) {
+                    $_SESSION['flash']['error'] = 'Nilai tahap Sebelum sudah pernah diisi.';
+                } else {
+                    $conn->prepare("INSERT INTO Hasil_Belajar (id_sesi, tahap, jenis_asesmen, nilai, tanggal) VALUES (?, 'Sebelum', ?, ?, CURDATE())")
+                        ->execute([$idSesi, $jenis, $nilai]);
+                    $_SESSION['flash']['success'] = 'Nilai Sebelum sesi berhasil disimpan.';
+                }
+            } elseif ($tahap === 'Sesudah') {
+                if ($sesi['status'] !== 'Selesai') {
+                    $_SESSION['flash']['error'] = 'Tandai sesi Selesai terlebih dahulu sebelum menginput Nilai Sesudah.';
+                } elseif (!$hasPre) {
+                    $_SESSION['flash']['error'] = 'Isi Nilai Sebelum terlebih dahulu sebelum menginput Nilai Sesudah.';
+                } elseif ($hasPost) {
+                    $_SESSION['flash']['error'] = 'Nilai tahap Sesudah sudah pernah diisi.';
+                } else {
+                    $conn->prepare("INSERT INTO Hasil_Belajar (id_sesi, tahap, jenis_asesmen, nilai, tanggal) VALUES (?, 'Sesudah', ?, ?, CURDATE())")
+                        ->execute([$idSesi, $jenis, $nilai]);
+                    $_SESSION['flash']['success'] = 'Nilai Sesudah sesi berhasil disimpan.';
+                }
+            } else {
+                $_SESSION['flash']['error'] = 'Tahap penilaian tidak valid.';
             }
-            $conn->prepare("
-                INSERT INTO Hasil_Belajar (id_sesi, tahap, jenis_asesmen, nilai, tanggal)
-                VALUES (?, ?, ?, ?, CURDATE())
-                ON DUPLICATE KEY UPDATE nilai = VALUES(nilai), tanggal = CURDATE()
-            ")->execute([$idSesi, $tahap, $jenis, $nilai]);
-            $_SESSION['flash']['success'] = 'Nilai hasil belajar peserta berhasil disimpan.';
         }
     }
     header('Location: sessions.php');
@@ -102,15 +149,21 @@ require_once __DIR__ . '/../components/header.php';
         </p>
 
         <?php if ($rows): ?>
-            <div style="display:grid; gap:1.25rem; margin-top:1.25rem;">
+            <div class="sessions-grid">
                 <?php foreach ($rows as $r): ?>
                     <?php
-                    $isDaring = ($r['metode'] === 'Daring');
-                    $catatan  = trim((string) ($r['catatan_tutor'] ?? ''));
-                    $isUrl    = $catatan !== '' && filter_var($catatan, FILTER_VALIDATE_URL) && preg_match('/^https?:\/\//i', $catatan);
+                    $isDaring   = ($r['metode'] === 'Daring');
+                    $isSelesai  = ($r['status'] === 'Selesai');
+                    $catatan    = trim((string) ($r['catatan_tutor'] ?? ''));
+                    $meetUrl    = $isDaring ? extract_session_url($catatan) : null;
+                    $lokasiOk   = is_session_lokasi_valid($r['metode'], $catatan);
+                    $hSesi      = $hasilBySesi[(int) $r['id_sesi']] ?? [];
+                    $hasSebelum = isset($hSesi['Sebelum']);
+                    $hasSesudah = isset($hSesi['Sesudah']);
+                    $lengkap    = $hasSebelum && $hasSesudah;
                     ?>
-                    <div class="card" style="display:flex; flex-direction:column; gap:1rem;">
-                        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.75rem;">
+                    <div class="card session-card">
+                        <div class="session-card-head">
                             <div>
                                 <span class="badge <?= status_badge_class($r['status']) ?>"><?= htmlspecialchars($r['status']) ?></span>
                                 <h3 style="margin:0.4rem 0 0.15rem;"><?= htmlspecialchars($r['nama_mk']) ?> — <?= htmlspecialchars($r['topik']) ?></h3>
@@ -121,70 +174,92 @@ require_once __DIR__ . '/../components/header.php';
                                     · <?= htmlspecialchars($r['metode']) ?>
                                 </div>
                             </div>
-                            <?php if ($isUrl): ?>
-                                <a href="<?= htmlspecialchars($catatan) ?>" target="_blank" rel="noopener" class="btn btn-primary btn-sm">🎥 Buka Link Sesi</a>
+                            <?php if ($meetUrl): ?>
+                                <a href="<?= htmlspecialchars($meetUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">🎥 Buka Link Sesi</a>
                             <?php endif; ?>
                         </div>
 
-                        <?php if ($r['status'] === 'Diterima'): ?>
-                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:1rem; padding-top:0.75rem; border-top:1px solid var(--border-color, #e2e8f0);">
-                                <form method="POST" style="display:flex; flex-direction:column; gap:0.4rem;">
+                        <?php if (!$isSelesai): ?>
+                            <div class="session-actions-grid">
+                                <form method="POST" class="session-inline-form">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
                                     <input type="hidden" name="id_sesi" value="<?= (int) $r['id_sesi'] ?>">
                                     <input type="hidden" name="aksi" value="update_lokasi">
                                     <label class="form-label" style="margin:0; font-size:0.85rem; font-weight:600;">
                                         <?= $isDaring ? '🔗 Link Zoom / Google Meet' : '📍 Ruangan / Lokasi Pertemuan' ?>
                                     </label>
-                                    <div style="display:flex; gap:0.4rem;">
+                                    <div class="session-inline-row">
                                         <input type="text" name="lokasi_sesi" class="form-control" value="<?= htmlspecialchars($catatan) ?>" placeholder="<?= $isDaring ? 'https://meet.google.com/...' : 'Perpus Lt.2 / Ruang B203' ?>">
                                         <button class="btn btn-outline btn-sm" style="white-space:nowrap;">Update</button>
                                     </div>
                                 </form>
 
-                                <form method="POST" style="display:flex; flex-direction:column; gap:0.4rem;">
+                                <form method="POST" class="session-inline-form">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
                                     <input type="hidden" name="id_sesi" value="<?= (int) $r['id_sesi'] ?>">
                                     <input type="hidden" name="aksi" value="selesai">
                                     <label class="form-label" style="margin:0; font-size:0.85rem; font-weight:600;">✅ Selesaikan Sesi</label>
-                                    <div style="display:flex; gap:0.4rem;">
-                                        <input type="text" name="catatan_tutor" class="form-control" placeholder="Ringkasan materi (opsional)">
-                                        <button class="btn btn-success btn-sm" style="white-space:nowrap;">Tandai Selesai</button>
+                                    <div class="session-inline-row">
+                                        <input type="text" name="catatan_tutor" class="form-control" placeholder="Ringkasan materi (opsional)" <?= $lokasiOk ? '' : 'disabled' ?>>
+                                        <button class="btn btn-success btn-sm" style="white-space:nowrap;" <?= $lokasiOk ? '' : 'disabled' ?>>Tandai Selesai</button>
                                     </div>
+                                    <?php if (!$lokasiOk): ?>
+                                        <span class="session-warning-text">
+                                            <?= $isDaring ? 'Isi & simpan link https:// dulu sebelum menandai selesai.' : 'Isi & simpan lokasi pertemuan dulu sebelum menandai selesai.' ?>
+                                        </span>
+                                    <?php endif; ?>
                                 </form>
                             </div>
                         <?php endif; ?>
 
-                        <?php
-                        $hSesi = $hasilBySesi[(int) $r['id_sesi']] ?? [];
-                        $hasSebelum = isset($hSesi['Sebelum']);
-                        $hasSesudah = isset($hSesi['Sesudah']);
-                        $lengkap = $hasSebelum && $hasSesudah;
-                        ?>
-                        <div style="padding-top:0.75rem; border-top:1px solid var(--border-color, #e2e8f0);">
+                        <div class="session-eval">
                             <div style="font-size:0.85rem; font-weight:600; margin-bottom:0.5rem;">📊 Nilai Evaluasi Peserta</div>
+
                             <?php if ($hasSebelum || $hasSesudah): ?>
-                                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.6rem;">
-                                    <?php if ($hasSebelum): ?><span class="badge badge-warning">Sebelum (<?= htmlspecialchars($hSesi['Sebelum']['jenis_asesmen']) ?>): <?= number_format((float) $hSesi['Sebelum']['nilai'], 1) ?></span><?php endif; ?>
-                                    <?php if ($hasSesudah): ?><span class="badge badge-success">Sesudah (<?= htmlspecialchars($hSesi['Sesudah']['jenis_asesmen']) ?>): <?= number_format((float) $hSesi['Sesudah']['nilai'], 1) ?></span><?php endif; ?>
+                                <div class="session-eval-badges">
+                                    <?php if ($hasSebelum): ?>
+                                        <span class="badge badge-warning">Sebelum (<?= htmlspecialchars($hSesi['Sebelum']['jenis_asesmen']) ?>): <?= number_format((float) $hSesi['Sebelum']['nilai'], 1) ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($hasSesudah): ?>
+                                        <span class="badge badge-success">Sesudah (<?= htmlspecialchars($hSesi['Sesudah']['jenis_asesmen']) ?>): <?= number_format((float) $hSesi['Sesudah']['nilai'], 1) ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($lengkap):
+                                        $delta = (float) $hSesi['Sesudah']['nilai'] - (float) $hSesi['Sebelum']['nilai'];
+                                        $dClass = $delta > 0 ? 'badge-success' : ($delta < 0 ? 'badge-danger' : 'badge-secondary');
+                                        $dSign = $delta > 0 ? '+' : '';
+                                    ?>
+                                        <span class="badge <?= $dClass ?>">Selisih: <?= $dSign . number_format($delta, 1) ?> poin</span>
+                                    <?php endif; ?>
                                 </div>
                             <?php endif; ?>
+
                             <?php if ($lengkap): ?>
-                                <small class="text-muted">✅ Nilai Sebelum &amp; Sesudah sudah lengkap (tidak bisa diisi ulang).</small>
-                            <?php else: ?>
+                            <?php elseif (!$isSelesai && $hasSebelum): ?>
+                                <small class="text-muted">Nilai Sebelum sudah tersimpan. Tandai sesi <strong>Selesai</strong> untuk membuka input Nilai Sesudah.</small>
+                            <?php else:
+                                $targetTahap = !$hasSebelum ? 'Sebelum' : 'Sesudah';
+                            ?>
+                                <small class="text-muted" style="display:block; margin-bottom:0.55rem;">
+                                    <?php if (!$hasSebelum && $isSelesai): ?>
+                                        Isi <strong>Nilai Sebelum</strong> terlebih dahulu sebelum menginput Nilai Sesudah.
+                                    <?php elseif (!$hasSebelum): ?>
+                                        Opsional diisi saat sesi berlangsung (bisa juga setelah sesi selesai).
+                                    <?php else: ?>
+                                        Sesi sudah selesai — silakan input <strong>Nilai Sesudah</strong>.
+                                    <?php endif; ?>
+                                </small>
                                 <form method="POST">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
                                     <input type="hidden" name="id_sesi" value="<?= (int) $r['id_sesi'] ?>">
                                     <input type="hidden" name="aksi" value="hasil">
-                                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:0.5rem; align-items:end;">
+                                    <input type="hidden" name="tahap" value="<?= $targetTahap ?>">
+                                    <div class="session-eval-grid">
                                         <div class="form-group" style="margin:0;">
-                                            <label style="font-size:0.78rem;">Tahap</label>
-                                            <select name="tahap" class="form-control">
-                                                <?php if (!$hasSebelum): ?><option>Sebelum</option><?php endif; ?>
-                                                <?php if (!$hasSesudah): ?><option>Sesudah</option><?php endif; ?>
-                                            </select>
+                                            <label>Tahap</label>
+                                            <input type="text" class="form-control" value="<?= $targetTahap ?>" disabled>
                                         </div>
                                         <div class="form-group" style="margin:0;">
-                                            <label style="font-size:0.78rem;">Asesmen</label>
+                                            <label>Asesmen</label>
                                             <select name="jenis_asesmen" class="form-control">
                                                 <option>Mini-tes</option>
                                                 <option>Kuis</option>
@@ -193,26 +268,27 @@ require_once __DIR__ . '/../components/header.php';
                                             </select>
                                         </div>
                                         <div class="form-group" style="margin:0;">
-                                            <label style="font-size:0.78rem;">Nilai (0–100)</label>
+                                            <label>Nilai (0–100)</label>
                                             <input type="number" name="nilai" min="0" max="100" step="0.5" placeholder="0–100" class="form-control" required>
                                         </div>
-                                        <button class="btn btn-outline btn-sm" style="height:38px;">Simpan Nilai</button>
+                                        <button class="btn btn-primary btn-sm" style="height:40px; justify-content:center;">Simpan Nilai <?= $targetTahap ?></button>
                                     </div>
                                 </form>
                             <?php endif; ?>
                         </div>
-                    <?php endforeach; ?>
                     </div>
-                <?php else: ?>
-                    <div class="card" style="text-align:center; padding:3rem 1.5rem; margin-top:1.25rem;">
-                        <div style="font-size:2.75rem; line-height:1; margin-bottom:0.75rem;">🗓️</div>
-                        <h3 style="margin:0 0 0.4rem;">Belum Ada Jadwal Mengajar</h3>
-                        <p class="text-muted" style="max-width:420px; margin:0 auto 1.25rem;">
-                            Sesi yang sudah kamu terima dari menu <strong>Permintaan Masuk</strong> akan muncul di sini.
-                        </p>
-                        <a href="requests.php" class="btn btn-primary">Lihat Permintaan Masuk</a>
-                    </div>
-                <?php endif; ?>
+                <?php endforeach; ?>
             </div>
+        <?php else: ?>
+            <div class="card session-empty">
+                <div style="font-size:2.75rem; line-height:1; margin-bottom:0.75rem;">🗓️</div>
+                <h3 style="margin:0 0 0.4rem;">Belum Ada Jadwal Mengajar</h3>
+                <p class="text-muted" style="max-width:420px; margin:0 auto 1.25rem;">
+                    Sesi yang sudah kamu terima dari menu <strong>Permintaan Masuk</strong> akan muncul di sini.
+                </p>
+                <a href="requests.php" class="btn btn-primary">Lihat Permintaan Masuk</a>
+            </div>
+        <?php endif; ?>
     </div>
-    <?php require_once __DIR__ . '/../components/footer.php'; ?>
+</div>
+<?php require_once __DIR__ . '/../components/footer.php'; ?>
