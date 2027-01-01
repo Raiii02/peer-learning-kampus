@@ -194,8 +194,14 @@ require_once __DIR__ . '/../components/header.php';
                 </p>
             <?php endif; ?>
             <?php if ($b['catatan_tutor']): ?>
+                <?php $isLink = filter_var($b['catatan_tutor'], FILTER_VALIDATE_URL) && preg_match('/^https?:\/\//i', $b['catatan_tutor']); ?>
                 <div style="margin-top:0.75rem; padding:0.75rem; background:var(--bg-secondary, #f5f7fb); border-radius:8px;">
-                    <strong>Catatan Tutor:</strong> <?= nl2br(htmlspecialchars($b['catatan_tutor'])) ?>
+                    <?php if ($isLink): ?>
+                        <strong>Link Pertemuan Online:</strong><br>
+                        <a href="<?= htmlspecialchars($b['catatan_tutor']) ?>" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="margin-top:0.4rem;">🎥 Gabung Sesi Online</a>
+                    <?php else: ?>
+                        <strong><?= $b['metode'] === 'Tatap Muka' ? 'Lokasi / Ruangan' : 'Catatan Tutor' ?>:</strong> <?= nl2br(htmlspecialchars($b['catatan_tutor'])) ?>
+                    <?php endif; ?>
                 </div>
             <?php endif; ?>
 
