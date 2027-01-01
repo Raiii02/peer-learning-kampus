@@ -47,6 +47,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_sesi'])) {
             $tahap = in_array($_POST['tahap'] ?? '', ['Sebelum', 'Sesudah'], true) ? $_POST['tahap'] : 'Sesudah';
             $jenis = in_array($_POST['jenis_asesmen'] ?? '', ['Kuis', 'Tugas', 'UTS', 'Mini-tes'], true) ? $_POST['jenis_asesmen'] : 'Mini-tes';
             $nilai = max(0, min(100, (float) ($_POST['nilai'] ?? 0)));
+            $cekExist = $conn->prepare("SELECT 1 FROM Hasil_Belajar WHERE id_sesi = ? AND tahap = ? LIMIT 1");
+            $cekExist->execute([$idSesi, $tahap]);
+            if ($cekExist->get_result()->fetch_row()) {
+                $_SESSION['flash']['error'] = "Nilai tahap $tahap sudah pernah diisi.";
+                header('Location: sessions.php');
+                exit;
+            }
             $conn->prepare("
                 INSERT INTO Hasil_Belajar (id_sesi, tahap, jenis_asesmen, nilai, tanggal)
                 VALUES (?, ?, ?, ?, CURDATE())
@@ -71,6 +78,17 @@ $st = $conn->prepare("
 ");
 $st->execute([$uid]);
 $rows = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+
+$hasilBySesi = [];
+if ($rows) {
+    $ids = array_map('intval', array_column($rows, 'id_sesi'));
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+    $hs = $conn->prepare("SELECT id_sesi, tahap, jenis_asesmen, nilai FROM Hasil_Belajar WHERE id_sesi IN ($placeholders)");
+    $hs->execute($ids);
+    foreach ($hs->get_result()->fetch_all(MYSQLI_ASSOC) as $h) {
+        $hasilBySesi[(int) $h['id_sesi']][$h['tahap']] = $h;
+    }
+}
 
 $pageTitle = 'Jadwal Mengajar - Tutor PEERS';
 require_once __DIR__ . '/../components/header.php';
@@ -136,48 +154,65 @@ require_once __DIR__ . '/../components/header.php';
                             </div>
                         <?php endif; ?>
 
-                        <form method="POST" style="padding-top:0.75rem; border-top:1px solid var(--border-color, #e2e8f0);">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
-                            <input type="hidden" name="id_sesi" value="<?= (int) $r['id_sesi'] ?>">
-                            <input type="hidden" name="aksi" value="hasil">
-                            <div style="font-size:0.85rem; font-weight:600; margin-bottom:0.5rem;">📊 Catat Nilai Evaluasi Peserta (opsional)</div>
-                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:0.5rem; align-items:end;">
-                                <div class="form-group" style="margin:0;">
-                                    <label style="font-size:0.78rem;">Tahap</label>
-                                    <select name="tahap" class="form-control">
-                                        <option>Sebelum</option>
-                                        <option>Sesudah</option>
-                                    </select>
+                        <?php
+                        $hSesi = $hasilBySesi[(int) $r['id_sesi']] ?? [];
+                        $hasSebelum = isset($hSesi['Sebelum']);
+                        $hasSesudah = isset($hSesi['Sesudah']);
+                        $lengkap = $hasSebelum && $hasSesudah;
+                        ?>
+                        <div style="padding-top:0.75rem; border-top:1px solid var(--border-color, #e2e8f0);">
+                            <div style="font-size:0.85rem; font-weight:600; margin-bottom:0.5rem;">📊 Nilai Evaluasi Peserta</div>
+                            <?php if ($hasSebelum || $hasSesudah): ?>
+                                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.6rem;">
+                                    <?php if ($hasSebelum): ?><span class="badge badge-warning">Sebelum (<?= htmlspecialchars($hSesi['Sebelum']['jenis_asesmen']) ?>): <?= number_format((float) $hSesi['Sebelum']['nilai'], 1) ?></span><?php endif; ?>
+                                    <?php if ($hasSesudah): ?><span class="badge badge-success">Sesudah (<?= htmlspecialchars($hSesi['Sesudah']['jenis_asesmen']) ?>): <?= number_format((float) $hSesi['Sesudah']['nilai'], 1) ?></span><?php endif; ?>
                                 </div>
-                                <div class="form-group" style="margin:0;">
-                                    <label style="font-size:0.78rem;">Asesmen</label>
-                                    <select name="jenis_asesmen" class="form-control">
-                                        <option>Mini-tes</option>
-                                        <option>Kuis</option>
-                                        <option>Tugas</option>
-                                        <option>UTS</option>
-                                    </select>
-                                </div>
-                                <div class="form-group" style="margin:0;">
-                                    <label style="font-size:0.78rem;">Nilai (0–100)</label>
-                                    <input type="number" name="nilai" min="0" max="100" step="0.5" placeholder="0–100" class="form-control" required>
-                                </div>
-                                <button class="btn btn-outline btn-sm" style="height:38px;">Simpan Nilai</button>
-                            </div>
-                        </form>
+                            <?php endif; ?>
+                            <?php if ($lengkap): ?>
+                                <small class="text-muted">✅ Nilai Sebelum &amp; Sesudah sudah lengkap (tidak bisa diisi ulang).</small>
+                            <?php else: ?>
+                                <form method="POST">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+                                    <input type="hidden" name="id_sesi" value="<?= (int) $r['id_sesi'] ?>">
+                                    <input type="hidden" name="aksi" value="hasil">
+                                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:0.5rem; align-items:end;">
+                                        <div class="form-group" style="margin:0;">
+                                            <label style="font-size:0.78rem;">Tahap</label>
+                                            <select name="tahap" class="form-control">
+                                                <?php if (!$hasSebelum): ?><option>Sebelum</option><?php endif; ?>
+                                                <?php if (!$hasSesudah): ?><option>Sesudah</option><?php endif; ?>
+                                            </select>
+                                        </div>
+                                        <div class="form-group" style="margin:0;">
+                                            <label style="font-size:0.78rem;">Asesmen</label>
+                                            <select name="jenis_asesmen" class="form-control">
+                                                <option>Mini-tes</option>
+                                                <option>Kuis</option>
+                                                <option>Tugas</option>
+                                                <option>UTS</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group" style="margin:0;">
+                                            <label style="font-size:0.78rem;">Nilai (0–100)</label>
+                                            <input type="number" name="nilai" min="0" max="100" step="0.5" placeholder="0–100" class="form-control" required>
+                                        </div>
+                                        <button class="btn btn-outline btn-sm" style="height:38px;">Simpan Nilai</button>
+                                    </div>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
                     </div>
-                <?php endforeach; ?>
+                <?php else: ?>
+                    <div class="card" style="text-align:center; padding:3rem 1.5rem; margin-top:1.25rem;">
+                        <div style="font-size:2.75rem; line-height:1; margin-bottom:0.75rem;">🗓️</div>
+                        <h3 style="margin:0 0 0.4rem;">Belum Ada Jadwal Mengajar</h3>
+                        <p class="text-muted" style="max-width:420px; margin:0 auto 1.25rem;">
+                            Sesi yang sudah kamu terima dari menu <strong>Permintaan Masuk</strong> akan muncul di sini.
+                        </p>
+                        <a href="requests.php" class="btn btn-primary">Lihat Permintaan Masuk</a>
+                    </div>
+                <?php endif; ?>
             </div>
-        <?php else: ?>
-            <div class="card" style="text-align:center; padding:3rem 1.5rem; margin-top:1.25rem;">
-                <div style="font-size:2.75rem; line-height:1; margin-bottom:0.75rem;">🗓️</div>
-                <h3 style="margin:0 0 0.4rem;">Belum Ada Jadwal Mengajar</h3>
-                <p class="text-muted" style="max-width:420px; margin:0 auto 1.25rem;">
-                    Sesi yang sudah kamu terima dari menu <strong>Permintaan Masuk</strong> akan muncul di sini.
-                </p>
-                <a href="requests.php" class="btn btn-primary">Lihat Permintaan Masuk</a>
-            </div>
-        <?php endif; ?>
     </div>
-</div>
-<?php require_once __DIR__ . '/../components/footer.php'; ?>
+    <?php require_once __DIR__ . '/../components/footer.php'; ?>
