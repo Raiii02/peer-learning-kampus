@@ -299,12 +299,10 @@ $cpLabel = '0812-3456-7890';
                   </div>
                   <div class="mb-2">
                     <label class="form-label small fw-semibold mb-1">Program Studi</label>
-                    <select name="prodi" class="form-select form-select-sm" required>
-                      <option value="">-- Pilih Prodi --</option>
-                      <?php foreach ($daftarProdi as $p): ?>
-                        <option value="<?= htmlspecialchars($p) ?>" <?= ($registerOld['prodi'] ?? '') === $p ? 'selected' : '' ?>><?= htmlspecialchars($p) ?></option>
-                      <?php endforeach; ?>
+                    <select name="prodi" class="form-select form-select-sm" disabled>
+                      <option value="Statistika" selected>Statistika</option>
                     </select>
+                    <input type="hidden" name="prodi" value="Statistika">
                   </div>
                   <div class="row g-2 mb-3">
                     <div class="col-6">
