@@ -10,37 +10,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_penarikan'])) {
     $ref    = trim($_POST['referensi_transfer'] ?? '');
     $alasan = trim($_POST['alasan_penolakan'] ?? '');
 
-    $st = $conn->prepare("SELECT * FROM Penarikan WHERE id_penarikan = ?");
-    $st->execute([$id]);
-    $w = $st->get_result()->fetch_assoc();
+    if ($aksi === 'tolak' && $alasan === '') {
+        $_SESSION['flash']['error'] = 'Isi alasan penolakan dulu.';
+        header('Location: withdrawals.php');
+        exit;
+    }
 
-    if ($w && in_array($w['status'], ['Diajukan', 'Diproses'], true)) {
-        if ($aksi === 'proses') {
-            $conn->prepare("UPDATE Penarikan SET status = 'Diproses', id_admin = ?, waktu_proses = NOW() WHERE id_penarikan = ?")
-                ->execute([$_SESSION['user_id'], $id]);
-            $_SESSION['flash']['success'] = 'Status penarikan diubah menjadi Diproses.';
-        } elseif ($aksi === 'selesai') {
-            $conn->prepare("UPDATE Penarikan SET status = 'Selesai', id_admin = ?, waktu_proses = NOW(), referensi_transfer = ? WHERE id_penarikan = ?")
-                ->execute([$_SESSION['user_id'], $ref ?: ('TRF-' . time()), $id]);
-            $conn->prepare("INSERT INTO Notifikasi (id_user, judul, pesan) VALUES (?, 'Penarikan saldo selesai', ?)")
-                ->execute([$w['id_user'], 'Transfer sebesar ' . rupiah($w['jumlah']) . ' ke ' . $w['nama_bank'] . ' sudah selesai. Ref: ' . ($ref ?: '-')]);
-            $_SESSION['flash']['success'] = 'Penarikan ditandai Selesai.';
-        } elseif ($aksi === 'tolak') {
-            if ($alasan === '') {
-                $_SESSION['flash']['error'] = 'Isi alasan penolakan dulu.';
-            } else {
-                $conn->begin_transaction();
-                $conn->prepare("UPDATE Penarikan SET status = 'Ditolak', id_admin = ?, waktu_proses = NOW(), alasan_penolakan = ? WHERE id_penarikan = ?")
-                    ->execute([$_SESSION['user_id'], mb_substr($alasan, 0, 255), $id]);
-                // Refund otomatis ke Mutasi_Saldo
-                $conn->prepare("INSERT INTO Mutasi_Saldo (id_user, id_penarikan, jenis_akun, jenis, jumlah) VALUES (?, ?, 'Tutor', 'Pengembalian Penarikan', ?)")
-                    ->execute([$w['id_user'], $id, abs((float) $w['jumlah'])]);
-                $conn->prepare("INSERT INTO Notifikasi (id_user, judul, pesan) VALUES (?, 'Penarikan ditolak (saldo dikembalikan)', ?)")
-                    ->execute([$w['id_user'], 'Penarikan ' . rupiah($w['jumlah']) . " ditolak. Alasan: $alasan. Saldo telah dikembalikan."]);
-                $conn->commit();
-                $_SESSION['flash']['success'] = 'Penarikan ditolak & saldo dikembalikan ke tutor.';
+    $conn->begin_transaction();
+    try {
+        // Kunci baris penarikan untuk mencegah double-process / double-refund
+        $st = $conn->prepare("SELECT * FROM Penarikan WHERE id_penarikan = ? FOR UPDATE");
+        $st->execute([$id]);
+        $w = $st->get_result()->fetch_assoc();
+
+        if ($w && in_array($w['status'], ['Diajukan', 'Diproses'], true)) {
+            if ($aksi === 'proses' && $w['status'] === 'Diajukan') {
+                $upd = $conn->prepare("UPDATE Penarikan SET status = 'Diproses', id_admin = ?, waktu_proses = NOW() WHERE id_penarikan = ? AND status = 'Diajukan'");
+                $upd->execute([$_SESSION['user_id'], $id]);
+                if ($upd->affected_rows === 1) {
+                    $conn->prepare("INSERT INTO Notifikasi (id_user, judul, pesan) VALUES (?, 'Penarikan sedang diproses', ?)")
+                        ->execute([$w['id_user'], 'Pengajuan penarikan ' . rupiah($w['jumlah']) . ' ke ' . $w['nama_bank'] . ' sedang diproses admin.']);
+                    $_SESSION['flash']['success'] = 'Status penarikan diubah menjadi Diproses.';
+                }
+            } elseif ($aksi === 'selesai') {
+                $refCode = $ref !== '' ? mb_substr($ref, 0, 100) : ('TRF-' . time());
+                $upd = $conn->prepare("UPDATE Penarikan SET status = 'Selesai', id_admin = ?, waktu_proses = NOW(), referensi_transfer = ? WHERE id_penarikan = ? AND status IN ('Diajukan','Diproses')");
+                $upd->execute([$_SESSION['user_id'], $refCode, $id]);
+                if ($upd->affected_rows === 1) {
+                    $conn->prepare("INSERT INTO Notifikasi (id_user, judul, pesan) VALUES (?, 'Penarikan saldo selesai', ?)")
+                        ->execute([$w['id_user'], 'Transfer sebesar ' . rupiah($w['jumlah']) . ' ke ' . $w['nama_bank'] . ' sudah selesai. Ref: ' . $refCode]);
+                    $_SESSION['flash']['success'] = 'Penarikan ditandai Selesai.';
+                }
+            } elseif ($aksi === 'tolak') {
+                $alasanTrim = mb_substr($alasan, 0, 255);
+                $upd = $conn->prepare("UPDATE Penarikan SET status = 'Ditolak', id_admin = ?, waktu_proses = NOW(), alasan_penolakan = ? WHERE id_penarikan = ? AND status IN ('Diajukan','Diproses')");
+                $upd->execute([$_SESSION['user_id'], $alasanTrim, $id]);
+                if ($upd->affected_rows === 1) {
+                    // Refund otomatis ke Mutasi_Saldo (dijamin hanya sekali)
+                    $conn->prepare("INSERT INTO Mutasi_Saldo (id_user, id_penarikan, jenis_akun, jenis, jumlah) VALUES (?, ?, 'Tutor', 'Pengembalian Penarikan', ?)")
+                        ->execute([$w['id_user'], $id, abs((float) $w['jumlah'])]);
+                    $conn->prepare("INSERT INTO Notifikasi (id_user, judul, pesan) VALUES (?, 'Penarikan ditolak (saldo dikembalikan)', ?)")
+                        ->execute([$w['id_user'], 'Penarikan ' . rupiah($w['jumlah']) . " ditolak. Alasan: $alasanTrim. Saldo telah dikembalikan."]);
+                    $_SESSION['flash']['success'] = 'Penarikan ditolak & saldo dikembalikan ke tutor.';
+                }
             }
         }
+        $conn->commit();
+    } catch (Throwable $e) {
+        $conn->rollback();
+        $_SESSION['flash']['error'] = 'Gagal memproses status penarikan. Silakan coba lagi.';
     }
     header('Location: withdrawals.php');
     exit;
@@ -63,7 +81,16 @@ require_once __DIR__ . '/../components/header.php';
         <div class="card" style="overflow-x:auto; margin-top:1.5rem;">
             <?php if ($rows): ?>
                 <table class="table">
-                    <thead><tr><th>Tutor</th><th>Jumlah</th><th>Rekening Tujuan</th><th>Status</th><th>Diajukan</th><th>Aksi</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Tutor</th>
+                            <th>Jumlah</th>
+                            <th>Rekening Tujuan</th>
+                            <th>Status</th>
+                            <th>Diajukan</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
                     <tbody>
                         <?php foreach ($rows as $r): ?>
                             <tr>
