@@ -63,64 +63,76 @@ $pageTitle = 'Kelola User - PEERS';
 require_once __DIR__ . '/../components/header.php';
 ?>
 
-<div class="container" style="padding: 2rem 1rem;">
-    <h2>Kelola User</h2>
+<div class="dashboard-layout">
+    <?php require_once __DIR__ . '/../components/admin-sidebar.php'; ?>
+    <div class="dashboard-main">
+        <h2>Kelola User</h2>
 
-    <div class="card" style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <?php foreach (['' => 'Semua', 'Mahasiswa' => 'Mahasiswa', 'Tutor' => 'Tutor', 'Admin' => 'Admin'] as $val => $label): ?>
-                <a href="?role=<?= $val ?>" class="btn btn-sm <?= $role === $val ? 'btn-primary' : 'btn-outline' ?>"><?= $label ?></a>
-            <?php endforeach; ?>
+        <div class="card" style="margin: 1.25rem 0 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <?php foreach (['' => 'Semua', 'Mahasiswa' => 'Mahasiswa', 'Tutor' => 'Tutor', 'Admin' => 'Admin'] as $val => $label): ?>
+                    <a href="?role=<?= $val ?>" class="btn btn-sm <?= $role === $val ? 'btn-primary' : 'btn-outline' ?>"><?= $label ?></a>
+                <?php endforeach; ?>
+            </div>
+            <form method="GET" style="display: flex; gap: 0.5rem;">
+                <input type="hidden" name="role" value="<?= htmlspecialchars($role) ?>">
+                <input type="text" name="q" class="form-control" placeholder="Cari nama, email, NIM" value="<?= htmlspecialchars($q) ?>">
+                <button type="submit" class="btn btn-outline btn-sm">Cari</button>
+            </form>
         </div>
-        <form method="GET" style="display: flex; gap: 0.5rem;">
-            <input type="hidden" name="role" value="<?= htmlspecialchars($role) ?>">
-            <input type="text" name="q" class="form-control" placeholder="Cari nama, email, NIM" value="<?= htmlspecialchars($q) ?>">
-            <button type="submit" class="btn btn-outline btn-sm">Cari</button>
-        </form>
-    </div>
 
-    <?php if ($users): ?>
-        <div class="table-responsive card" style="padding: 0; overflow-x: auto;">
-            <table class="table" style="margin: 0;">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>NIM</th>
-                        <th>Nama &amp; Email</th>
-                        <th>Role</th>
-                        <th>Prodi</th>
-                        <th>Status</th>
-                        <th>Daftar</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($users as $u): ?>
+        <?php if ($users): ?>
+            <div class="table-responsive card" style="padding: 0; overflow-x: auto;">
+                <table class="table" style="margin: 0;">
+                    <thead>
                         <tr>
-                            <td><?= (int) $u['id_user'] ?></td>
-                            <td><?= htmlspecialchars($u['nim_nip']) ?></td>
-                            <td><strong><?= htmlspecialchars($u['nama']) ?></strong><br><span class="text-muted"><?= htmlspecialchars($u['email']) ?></span></td>
-                            <td>
-                                <span class="badge <?= $u['role'] === 'Admin' ? 'badge-danger' : 'badge-info' ?>"><?= htmlspecialchars($u['role']) ?></span>
-                                <?php if ($u['is_tutor']): ?><span class="badge badge-primary">Tutor</span><?php endif; ?>
-                            </td>
-                            <td><?= htmlspecialchars($u['prodi'] ?? '-') ?><br><span class="text-muted"><?= htmlspecialchars($u['angkatan'] ?? '') ?></span></td>
-                            <td><span class="badge <?= $u['status_akun'] === 'Aktif' ? 'badge-success' : 'badge-danger' ?>"><?= htmlspecialchars($u['status_akun']) ?></span></td>
-                            <td><?= date('d M Y', strtotime($u['created_at'])) ?></td>
+                            <th>ID</th>
+                            <th>NIM</th>
+                            <th>Nama &amp; Email</th>
+                            <th>Role</th>
+                            <th>Prodi</th>
+                            <th>Status</th>
+                            <th>Daftar</th>
                         </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($users as $u): ?>
+                            <tr>
+                                <td><?= (int) $u['id_user'] ?></td>
+                                <td><?= htmlspecialchars($u['nim_nip']) ?></td>
+                                <td><strong><?= htmlspecialchars($u['nama']) ?></strong><br><span class="text-muted"><?= htmlspecialchars($u['email']) ?></span></td>
+                                <td>
+                                    <span class="badge <?= $u['role'] === 'Admin' ? 'badge-danger' : 'badge-info' ?>"><?= htmlspecialchars($u['role']) ?></span>
+                                    <?php if ($u['is_tutor']): ?><span class="badge badge-primary">Tutor</span><?php endif; ?>
+                                </td>
+                                <td><?= htmlspecialchars($u['prodi'] ?? '-') ?><br><span class="text-muted"><?= htmlspecialchars($u['angkatan'] ?? '') ?></span></td>
+                                <td><span class="badge <?= $u['status_akun'] === 'Aktif' ? 'badge-success' : 'badge-danger' ?>"><?= htmlspecialchars($u['status_akun']) ?></span></td>
+                                <td><?= date('d M Y', strtotime($u['created_at'])) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
 
-        <div style="display: flex; gap: 0.5rem; justify-content: center; margin-top: 1rem;">
-            <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-                <a class="btn btn-sm <?= $i === $page ? 'btn-primary' : 'btn-outline' ?>"
-                    href="?<?= htmlspecialchars(http_build_query(['role' => $role, 'status' => $status, 'q' => $q, 'page' => $i])) ?>"><?= $i ?></a>
-            <?php endfor; ?>
-        </div>
-    <?php else: ?>
-        <p class="text-muted">User nggak ditemukan.</p>
-    <?php endif; ?>
+            <?php if ($totalPages > 1): ?>
+                <div style="display: flex; gap: 0.5rem; justify-content: center; margin-top: 1rem;">
+                    <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+                        <a class="btn btn-sm <?= $i === $page ? 'btn-primary' : 'btn-outline' ?>"
+                            href="?<?= htmlspecialchars(http_build_query(['role' => $role, 'status' => $status, 'q' => $q, 'page' => $i])) ?>"><?= $i ?></a>
+                    <?php endfor; ?>
+                </div>
+            <?php endif; ?>
+        <?php else: ?>
+            <div class="card" style="text-align: center; padding: 3rem 1.5rem;">
+                <div style="font-size: 2.75rem; line-height: 1; margin-bottom: 0.75rem;">👥</div>
+                <h3 style="margin: 0 0 0.4rem;">User Tidak Ditemukan</h3>
+                <p class="text-muted" style="max-width: 400px; margin: 0 auto 1.25rem;">
+                    Tidak ada akun yang sesuai dengan filter atau kata kunci pencarian.
+                </p>
+                <a href="users.php" class="btn btn-outline btn-sm">Reset Filter</a>
+            </div>
+        <?php endif; ?>
+    </div>
 </div>
 
 <?php require_once __DIR__ . '/../components/footer.php'; ?>
