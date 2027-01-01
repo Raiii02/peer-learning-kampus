@@ -88,8 +88,17 @@ function midtrans_verify_signature(string $orderId, string $statusCode, string $
     if ($orderId === '' || $statusCode === '' || $grossAmount === '' || $signatureKey === '') {
         return false;
     }
-    $expected = hash('sha512', $orderId . $statusCode . $grossAmount . MIDTRANS_SERVER_KEY);
-    return hash_equals($expected, $signatureKey);
+    $keys = array_filter([
+        trim((string) MIDTRANS_SERVER_KEY),
+        trim((string) (getenv('MIDTRANS_SIGNATURE_KEY') ?: '')),
+    ]);
+    foreach ($keys as $k) {
+        $expected = hash('sha512', $orderId . $statusCode . $grossAmount . $k);
+        if (hash_equals($expected, $signatureKey)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 function midtrans_status_api_url(string $orderId): string
