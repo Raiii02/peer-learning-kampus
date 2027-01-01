@@ -30,14 +30,38 @@ require_once __DIR__ . '/../components/header.php';
     <div class="dashboard-main">
         <h2>Perkembangan Hasil Belajar</h2>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:1rem; margin:1.5rem 0;">
-            <div class="card stat-card"><div><div class="stat-value"><?= $avgSeb !== null ? number_format($avgSeb, 1) : '-' ?></div><div class="stat-label">Rata-rata Sebelum</div></div></div>
-            <div class="card stat-card"><div><div class="stat-value"><?= $avgSes !== null ? number_format($avgSes, 1) : '-' ?></div><div class="stat-label">Rata-rata Sesudah</div></div></div>
-            <div class="card stat-card"><div><div class="stat-value"><?= ($avgSeb !== null && $avgSes !== null) ? sprintf('%+.1f', $avgSes - $avgSeb) : '-' ?></div><div class="stat-label">Perubahan Nilai</div></div></div>
+            <div class="card stat-card">
+                <div>
+                    <div class="stat-value"><?= $avgSeb !== null ? number_format($avgSeb, 1) : '-' ?></div>
+                    <div class="stat-label">Rata-rata Sebelum</div>
+                </div>
+            </div>
+            <div class="card stat-card">
+                <div>
+                    <div class="stat-value"><?= $avgSes !== null ? number_format($avgSes, 1) : '-' ?></div>
+                    <div class="stat-label">Rata-rata Sesudah</div>
+                </div>
+            </div>
+            <div class="card stat-card">
+                <div>
+                    <div class="stat-value"><?= ($avgSeb !== null && $avgSes !== null) ? sprintf('%+.1f', $avgSes - $avgSeb) : '-' ?></div>
+                    <div class="stat-label">Perubahan Nilai</div>
+                </div>
+            </div>
         </div>
         <div class="card" style="overflow-x:auto;">
             <?php if ($rows): ?>
                 <table class="table">
-                    <thead><tr><th>Tanggal</th><th>Mata Kuliah & Topik</th><th>Tahap</th><th>Asesmen</th><th>Nilai</th><th>Sesi</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Tanggal</th>
+                            <th>Mata Kuliah & Topik</th>
+                            <th>Tahap</th>
+                            <th>Asesmen</th>
+                            <th>Nilai</th>
+                            <th>Sesi</th>
+                        </tr>
+                    </thead>
                     <tbody>
                         <?php foreach ($rows as $r): ?>
                             <tr>
@@ -52,7 +76,7 @@ require_once __DIR__ . '/../components/header.php';
                     </tbody>
                 </table>
             <?php else: ?>
-                <p class="text-muted">Belum ada catatan hasil belajar. Kamu bisa menambahkannya di halaman detail sesi tutoring.</p>
+                <p class="text-muted">Belum ada catatan hasil belajar.</p>
             <?php endif; ?>
         </div>
     </div>

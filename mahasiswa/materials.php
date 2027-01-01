@@ -98,7 +98,7 @@ require_once __DIR__ . '/../components/header.php';
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group" style="margin:0;"><label>Judul Materi</label><input type="text" name="judul" class="form-control" required></div>
+                <div class="form-group" style="margin:0;"><label>Judul Materi</label><input type="text" name="judul" class="form-control" placeholder="Isi judul materi" required></div>
                 <div class="form-group" style="margin:0;">
                     <label>Jenis</label>
                     <select name="jenis" class="form-control">
