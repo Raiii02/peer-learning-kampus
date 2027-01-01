@@ -101,11 +101,19 @@ try {
         $data['balance'] = [
             'amount' => (float) $conn->query("SELECT COALESCE(SUM(jumlah), 0) FROM Mutasi_Saldo WHERE id_user = $userId")->fetch_row()[0],
         ];
+        $data['withdrawals_sig'] = (string) $conn->query("
+            SELECT COALESCE(GROUP_CONCAT(CONCAT(id_penarikan, ':', status, ':', COALESCE(referensi_transfer, '')) ORDER BY id_penarikan DESC), '')
+            FROM Penarikan WHERE id_user = $userId
+        ")->fetch_row()[0];
     } elseif ($role === 'Admin') {
         $data['admin'] = [
             'pending_materials'   => (int) $conn->query("SELECT COUNT(*) FROM Materi WHERE status = 'Menunggu'")->fetch_row()[0],
             'pending_tutors'      => (int) $conn->query("SELECT COUNT(*) FROM Tutor_Mata_Kuliah WHERE status_verifikasi = 'Menunggu'")->fetch_row()[0],
             'pending_withdrawals' => (int) $conn->query("SELECT COUNT(*) FROM Penarikan WHERE status IN ('Diajukan','Diproses')")->fetch_row()[0],
+            'withdrawals_sig'     => (string) $conn->query("
+                SELECT COALESCE(GROUP_CONCAT(CONCAT(id_penarikan, ':', status) ORDER BY id_penarikan DESC), '')
+                FROM Penarikan
+            ")->fetch_row()[0],
         ];
     }
 
