@@ -290,7 +290,7 @@ require_once __DIR__ . '/../components/header.php';
                             </div>
                             <div class="form-group" style="margin-bottom: 0;">
                                 <label class="form-label">Tanggal Tutoring *</label>
-                                <input type="date" id="session_date" class="form-control" min="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d', strtotime('+3 months')) ?>" required onchange="onDateSelected(this.value)">
+                                <div id="available_dates_chips" style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.75rem;"></div>
                                 <span class="form-hint">Pilih tanggal untuk melihat jadwal tutor yang tersedia.</span>
                             </div>
                         </div>
@@ -301,8 +301,8 @@ require_once __DIR__ . '/../components/header.php';
                                 <h3 class="form-section-title">Pilih Waktu Sesi</h3>
                             </div>
                             <input type="hidden" name="id_jadwal" id="selected_jadwal_id" value="" required>
-                            <div id="weekday_info_banner" style="display: none; padding: 0.65rem 0.85rem; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.9rem; font-weight: 600; color: var(--primary-color); margin-bottom: 1rem;">
-                                📅 <span id="weekday_name_display"></span> Jadwal Tersedia
+                            <div id="weekday_info_banner" style="display: none; padding: 0.65rem 0.85rem; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.9rem; font-weight: 600; margin-bottom: 1rem;">
+                                📅 <span id="weekday_name_display"></span>
                             </div>
                             <div id="slot_selection_container">
                                 <div class="alert alert-info" style="margin: 0;">
@@ -342,6 +342,28 @@ require_once __DIR__ . '/../components/header.php';
 <script>
     const tutorSlots = <?= json_encode($selectedTutorSlots, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 
+    (function renderDateChips() {
+        const wrap = document.getElementById('available_dates_chips');
+        const dateInput = document.getElementById('session_date');
+        if (!wrap || !tutorSlots.length) return;
+        const uniqueDates = [...new Set(tutorSlots.map(s => s.date))];
+        wrap.innerHTML = uniqueDates.map(d => {
+            const label = new Date(d + 'T00:00:00').toLocaleDateString('id-ID', {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short'
+            });
+            const count = tutorSlots.filter(s => s.date === d).length;
+            return `<button type="button" class="btn btn-outline btn-sm" data-pick-date="${d}">${label} (${count})</button>`;
+        }).join('');
+        wrap.querySelectorAll('[data-pick-date]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                dateInput.value = btn.dataset.pickDate;
+                onDateSelected(btn.dataset.pickDate);
+            });
+        });
+    })();
+
     function onDateSelected(dateString) {
         const container = document.getElementById('slot_selection_container');
         const banner = document.getElementById('weekday_info_banner');
@@ -367,9 +389,13 @@ require_once __DIR__ . '/../components/header.php';
 
         const availableSlots = tutorSlots.filter(slot => slot.date === dateString);
         if (availableSlots.length === 0) {
-            container.innerHTML = `<div class="alert alert-warning" style="margin: 0;">⚠️ <strong>Jadwal Tidak Tersedia:</strong> Tutor tidak memiliki jadwal tersedia pada <strong>${formattedDate}</strong>. Silakan pilih tanggal lain.</div>`;
+            nameDisplay.textContent = formattedDate + ' — Tidak Ada Jadwal';
+            banner.style.color = '#b45309';
+            container.innerHTML = `<div class="alert alert-warning" style="margin: 0;">⚠️ <strong>Jadwal Tidak Tersedia:</strong> Tutor tidak memiliki jadwal pada <strong>${formattedDate}</strong>.</div>`;
             return;
         }
+        nameDisplay.textContent = formattedDate + ' — ' + availableSlots.length + ' Slot Tersedia';
+        banner.style.color = 'var(--primary-color)';
 
         let html = `<div class="slot-selector-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.85rem; margin-top: 0.5rem;">`;
         availableSlots.forEach(slot => {
