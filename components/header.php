@@ -54,7 +54,7 @@ $cssFiles = [
 </head>
 
 <body>
-    <div id="preloader" aria-hidden="true">
+    <div id="preloader" class="hide" aria-hidden="true">
         <div class="preload-ring"><i class="bi bi-mortarboard-fill preload-heart"></i></div>
         <div class="preload-text">MEMUAT PEERS&hellip;</div>
     </div>
