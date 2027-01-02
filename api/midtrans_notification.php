@@ -131,24 +131,6 @@ try {
     }
 
     if ($newPayStatus === 'Lunas' && !$wasLunas) {
-        if ($newPayStatus === 'Kedaluwarsa' && $pay['status_sesi'] === 'Menunggu Pembayaran') {
-            $conn->prepare("UPDATE Sesi_Tutoring SET status = 'Dibatalkan' WHERE id_sesi = ?")
-                ->execute([(int) $pay['id_sesi']]);
-            $conn->prepare("
-            UPDATE Jadwal_Tutor j
-            JOIN Sesi_Tutoring s ON s.id_jadwal = j.id_jadwal
-            SET j.status_slot = 'Tersedia'
-            WHERE s.id_sesi = ?
-        ")->execute([(int) $pay['id_sesi']]);
-            $conn->prepare("
-            INSERT INTO Notifikasi (id_user, id_sesi, judul, pesan)
-            VALUES (?, ?, 'Pembayaran kedaluwarsa', ?)
-        ")->execute([
-                (int) $pay['id_peserta'],
-                (int) $pay['id_sesi'],
-                'Sesi "' . $pay['topik'] . '" otomatis dibatalkan karena tidak dibayar dalam 24 jam.',
-            ]);
-        }
         if ($pay['status_sesi'] === 'Menunggu Pembayaran') {
             $conn->prepare("UPDATE Sesi_Tutoring SET status = 'Dibayar' WHERE id_sesi = ?")
                 ->execute([(int) $pay['id_sesi']]);
@@ -182,6 +164,23 @@ try {
             (int) $pay['id_peserta'],
             (int) $pay['id_sesi'],
             'Pembayaran ' . rupiah((float) $pay['jumlah']) . ' untuk sesi "' . $pay['topik'] . '" sudah lunas.',
+        ]);
+    } elseif ($newPayStatus === 'Kedaluwarsa' && !$wasLunas && $pay['status_sesi'] === 'Menunggu Pembayaran') {
+        $conn->prepare("UPDATE Sesi_Tutoring SET status = 'Dibatalkan' WHERE id_sesi = ?")
+            ->execute([(int) $pay['id_sesi']]);
+        $conn->prepare("
+            UPDATE Jadwal_Tutor j
+            JOIN Sesi_Tutoring s ON s.id_jadwal = j.id_jadwal
+            SET j.status_slot = 'Tersedia'
+            WHERE s.id_sesi = ?
+        ")->execute([(int) $pay['id_sesi']]);
+        $conn->prepare("
+            INSERT INTO Notifikasi (id_user, id_sesi, judul, pesan)
+            VALUES (?, ?, 'Pembayaran kedaluwarsa', ?)
+        ")->execute([
+            (int) $pay['id_peserta'],
+            (int) $pay['id_sesi'],
+            'Sesi "' . $pay['topik'] . '" otomatis dibatalkan karena tidak dibayar dalam 24 jam.',
         ]);
     }
 
