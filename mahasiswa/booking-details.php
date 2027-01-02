@@ -24,7 +24,7 @@ if (!$b) {
     exit;
 }
 
-$bisaBatal = in_array($b['status'], ['Menunggu Pembayaran', 'Dibayar', 'Diterima'], true)
+$bisaBatal = ($b['status'] === 'Menunggu Pembayaran')
     && strtotime($b['tanggal'] . ' ' . $b['jam_mulai']) > time();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -179,6 +179,7 @@ if (
                 $b['status'] = 'Dibayar';
                 $pembayaran['status'] = 'Lunas';
                 $pembayaran['metode'] = $metode;
+                $bisaBatal = false;
             } catch (Throwable $e) {
                 $conn->rollback();
             }
@@ -262,7 +263,7 @@ require_once __DIR__ . '/../components/header.php';
 
                 <?php if ($bisaBatal):
                     $cancelSub   = json_encode('Sesi tutoring "' . $b['topik'] . '" akan dibatalkan dan slot jadwal akan dibuka kembali.', JSON_UNESCAPED_UNICODE);
-                    $cancelAlert = json_encode($b['status'] === 'Menunggu Pembayaran' ? 'Tagihan pembayaran yang masih menunggu akan ikut dibatalkan.' : 'Tindakan ini tidak dapat dibatalkan.', JSON_UNESCAPED_UNICODE);
+                    $cancelAlert = json_encode('Tagihan pembayaran yang masih menunggu akan ikut dibatalkan.', JSON_UNESCAPED_UNICODE);
                 ?>
                     <form method="POST" style="display:inline;" onsubmit='return confirmAction({
                         form: this,
@@ -296,6 +297,7 @@ require_once __DIR__ . '/../components/header.php';
                         }
 
                         async function startPay() {
+                            window.__snapOpen = true;
                             btn.disabled = true;
                             const oldText = btn.textContent;
                             btn.textContent = 'Menyiapkan pembayaran...';
@@ -313,6 +315,7 @@ require_once __DIR__ . '/../components/header.php';
                                 });
                                 const data = await res.json();
                                 if (!res.ok || !data.ok || !data.snap_token) {
+                                    window.__snapOpen = false;
                                     showMsg(data.error || 'Gagal membuat transaksi Midtrans.', 'danger');
                                     btn.disabled = false;
                                     btn.textContent = oldText;
@@ -320,6 +323,7 @@ require_once __DIR__ . '/../components/header.php';
                                 }
 
                                 if (typeof window.snap === 'undefined') {
+                                    window.__snapOpen = false;
                                     showMsg('Modul pembayaran Midtrans belum siap. Coba refresh halaman atau klik Bayar lagi.', 'danger');
                                     btn.disabled = false;
                                     btn.textContent = oldText;
@@ -332,21 +336,25 @@ require_once __DIR__ . '/../components/header.php';
                                         setTimeout(() => location.replace('booking-details.php?id=<?= (int) $id ?>'), 1200);
                                     },
                                     onPending: () => {
+                                        window.__snapOpen = false;
                                         showMsg('Menunggu pembayaran diselesaikan.', 'info');
                                         btn.disabled = false;
                                         btn.textContent = oldText;
                                     },
                                     onError: () => {
+                                        window.__snapOpen = false;
                                         showMsg('Pembayaran gagal diproses. Silakan coba lagi.', 'danger');
                                         btn.disabled = false;
                                         btn.textContent = oldText;
                                     },
                                     onClose: () => {
+                                        window.__snapOpen = false;
                                         btn.disabled = false;
                                         btn.textContent = oldText;
                                     }
                                 });
                             } catch (_) {
+                                window.__snapOpen = false;
                                 showMsg('Koneksi ke server gagal. Coba beberapa saat lagi.', 'danger');
                                 btn.disabled = false;
                                 btn.textContent = oldText;
@@ -481,6 +489,7 @@ require_once __DIR__ . '/../components/header.php';
         (() => {
             let lastSig = null;
             document.addEventListener('peers:realtime', (ev) => {
+                if (window.__snapOpen) return;
                 const sig = ev.detail?.payments_sig;
                 if (typeof sig !== 'string') return;
                 if (lastSig === null) {

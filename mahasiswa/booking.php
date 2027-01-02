@@ -421,6 +421,9 @@ require_once __DIR__ . '/../components/header.php';
 
         let html = `<div class="slot-selector-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.85rem; margin-top: 0.5rem;">`;
         availableSlots.forEach(slot => {
+            const kuota = Number(slot.kuota || 1);
+            const sisa = Number(slot.sisa ?? kuota);
+            const kuotaText = kuota > 1 ? `Sisa ${sisa}/${kuota} kursi` : 'Sesi Privat (1 orang)';
             html += `
                 <div class="slot-option-card" onclick="selectSlotCard(this, ${slot.id})" style="padding: 1rem; background: var(--bg-main); border: 2px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer; transition: all 0.2s ease;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
@@ -428,7 +431,7 @@ require_once __DIR__ . '/../components/header.php';
                         <span class="slot-check-icon" style="display: none; color: var(--primary-color); font-weight: bold; font-size: 1.1rem;">✓</span>
                     </div>
                     <div style="font-weight: 700; font-size: 1.05rem; color: var(--text-main);">🕒 ${slot.start_fmt} &ndash; ${slot.end_fmt}</div>
-                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Sisa ${slot.sisa}/${slot.kuota} kursi</div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">${kuotaText}</div>
                 </div>
             `;
         });
