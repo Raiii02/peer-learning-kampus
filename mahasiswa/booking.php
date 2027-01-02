@@ -172,7 +172,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conn->commit();
             unset($_SESSION['csrf_token']);
 
-            $redirectUrl = 'booking-details.php?id=' . $idSesi . ($tarif > 0 ? '&pay=1' : '');
+            $_SESSION['flash']['success'] = $tarif > 0
+                ? 'Booking berhasil dibuat! Silakan selesaikan pembayaran dalam 24 jam.'
+                : 'Booking berhasil dikirim! Menunggu konfirmasi dari tutor.';
+
+            $redirectUrl = 'booking-details.php?id=' . $idSesi;
             header('Location: ' . $redirectUrl);
             exit;
         } catch (Throwable $e) {

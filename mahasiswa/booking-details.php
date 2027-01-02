@@ -33,6 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($aksi === 'batal' && $bisaBatal) {
         $conn->begin_transaction();
+        $conn->prepare("UPDATE Pembayaran SET status = 'Dibatalkan', snap_token = NULL WHERE id_sesi = ? AND status = 'Menunggu'")->execute([$id]);
         $conn->prepare("UPDATE Sesi_Tutoring SET status = 'Dibatalkan' WHERE id_sesi = ?")->execute([$id]);
         $conn->prepare("UPDATE Jadwal_Tutor SET status_slot = 'Tersedia' WHERE id_jadwal = ?")->execute([$b['id_jadwal']]);
         $conn->prepare("INSERT INTO Notifikasi (id_user, id_sesi, judul, pesan) VALUES (?, ?, 'Sesi dibatalkan', 'Peserta membatalkan sesi tutoring.')")->execute([$b['id_tutor'], $id]);
@@ -214,7 +215,7 @@ require_once __DIR__ . '/../components/header.php';
             <?php if ($pembayaran): ?>
                 <p>Pembayaran: <code><?= htmlspecialchars($pembayaran['order_id']) ?></code> — <span class="badge <?= status_badge_class($pembayaran['status']) ?>"><?= htmlspecialchars($pembayaran['status']) ?></span> (<?= htmlspecialchars($pembayaran['metode']) ?>)</p>
             <?php endif; ?>
-            <?php if ($pembayaran && $pembayaran['status'] === 'Menunggu' && !empty($pembayaran['waktu_kedaluwarsa'])): ?>
+            <?php if ($b['status'] === 'Menunggu Pembayaran' && $pembayaran && $pembayaran['status'] === 'Menunggu' && !empty($pembayaran['waktu_kedaluwarsa'])): ?>
                 <p style="font-size:0.9rem; color:#b45309;">
                     ⏳ Batas waktu bayar: <strong><?= date('d M Y, H:i', strtotime($pembayaran['waktu_kedaluwarsa'])) ?> WIB</strong> (otomatis dibatalkan jika lewat 24 jam).
                 </p>
@@ -250,10 +251,18 @@ require_once __DIR__ . '/../components/header.php';
                 <?php endif; ?>
 
                 <?php if ($bisaBatal): ?>
-                    <form method="POST" style="display:inline;" onsubmit="return confirm('Yakin ingin membatalkan sesi ini?');">
+                    <form method="POST" style="display:inline;" onsubmit="return confirmAction({
+                        form: this,
+                        title: 'Batalkan Sesi?',
+                        subtitle: 'Sesi tutoring &quot;<?= htmlspecialchars($b['topik'], ENT_QUOTES, 'UTF-8') ?>&quot; akan dibatalkan dan slot jadwal akan dibuka kembali.',
+                        alertText: '<?= $b['status'] === 'Menunggu Pembayaran' ? 'Tagihan pembayaran yang masih menunggu akan ikut dibatalkan.' : 'Tindakan ini tidak dapat dibatalkan.' ?>',
+                        confirmText: 'Ya, Batalkan',
+                        cancelText: 'Kembali',
+                        buttonStyle: 'danger'
+                    });">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
                         <input type="hidden" name="aksi" value="batal">
-                        <button class="btn btn-danger">Batalkan Sesi</button>
+                        <button type="submit" class="btn btn-danger">Batalkan Sesi</button>
                     </form>
                 <?php endif; ?>
             </div>
@@ -334,12 +343,12 @@ require_once __DIR__ . '/../components/header.php';
                         btn.addEventListener('click', startPay);
 
                         // Auto-buka popup Midtrans kalau baru redirect dari Kirim Booking (?pay=1)
-                        if (new URLSearchParams(location.search).get('pay') === '1') {
-                            const url = new URL(location.href);
-                            url.searchParams.delete('pay');
-                            history.replaceState({}, '', url.toString());
-                            setTimeout(startPay, 350);
-                        }
+                        // if (new URLSearchParams(location.search).get('pay') === '1') {
+                        //     const url = new URL(location.href);
+                        //     url.searchParams.delete('pay');
+                        //     history.replaceState({}, '', url.toString());
+                        //     setTimeout(startPay, 350);
+                        // }
                     })();
                 </script>
             <?php endif; ?>
@@ -460,4 +469,6 @@ require_once __DIR__ . '/../components/header.php';
             </div>
         <?php endif; ?>
     </div>
-    <?php require_once __DIR__ . '/../components/footer.php'; ?>
+</div>
+<?php require_once __DIR__ . '/../components/confirm-modal.php'; ?>
+<?php require_once __DIR__ . '/../components/footer.php'; ?>
