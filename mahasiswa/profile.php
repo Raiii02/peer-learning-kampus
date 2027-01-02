@@ -2,8 +2,8 @@
 require_once __DIR__ . '/../config/config.php';
 require_role('mahasiswa');
 
-$uid   = (int) $_SESSION['user_id'];
-$token = csrf_token();
+$uid         = (int) $_SESSION['user_id'];
+$token       = csrf_token();
 $projectRoot = dirname(__DIR__);
 $uploadDir   = $projectRoot . '/uploads/avatars';
 
@@ -15,7 +15,7 @@ if (!is_dir($uploadDir)) {
 // Cek apakah kolom foto_profil sudah ada di tabel Users
 $hasPhotoCol = false;
 try {
-    $colCheck = $conn->query("SHOW COLUMNS FROM Users LIKE 'foto_profil'");
+    $colCheck    = $conn->query("SHOW COLUMNS FROM Users LIKE 'foto_profil'");
     $hasPhotoCol = ($colCheck && $colCheck->num_rows > 0);
 } catch (Throwable $e) {
     $hasPhotoCol = false;
@@ -59,8 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($file['size'] > 2 * 1024 * 1024) {
             $uploadError = 'Ukuran foto maksimal 2 MB.';
         } else {
-            $finfo = new finfo(FILEINFO_MIME_TYPE);
-            $mime  = $finfo->file($file['tmp_name']);
+            $finfo   = new finfo(FILEINFO_MIME_TYPE);
+            $mime    = $finfo->file($file['tmp_name']);
             $allowed = [
                 'image/jpeg' => 'jpg',
                 'image/png'  => 'png',
@@ -121,6 +121,7 @@ if ($hasPhotoCol) {
 }
 
 $pageTitle = 'Profil Saya - PEERS';
+$navTitle  = 'Profil';
 require_once __DIR__ . '/../components/header.php';
 ?>
 <div class="dashboard-layout">
@@ -142,25 +143,25 @@ require_once __DIR__ . '/../components/header.php';
             </div>
         <?php endif; ?>
 
-        <div style="display:grid; grid-template-columns:minmax(260px, 320px) minmax(0, 1fr); gap:1.5rem; align-items:start;">
+        <div class="profile-grid">
             <!-- KARTU FOTO PROFIL -->
             <div class="card" style="text-align:center;">
                 <div style="width:124px; height:124px; margin:0 auto 1rem; border-radius:50%; background:linear-gradient(135deg,#16a34a,#0f7a37); color:#fff; display:flex; align-items:center; justify-content:center; font-size:2.6rem; font-weight:800; font-family:var(--font-heading); overflow:hidden; border:4px solid #dcfce7; box-shadow:0 12px 24px -8px rgba(22,163,74,0.4);">
                     <?php if ($hasPhoto): ?>
-                        <img id="avatarPreviewImg" src="<?= htmlspecialchars($photoUrl) ?>" alt="Foto Profil" style="width:100%; height:100%; object-fit:cover; display:block;">
-                        <span id="avatarPreviewInit" style="display:none;"><?= htmlspecialchars(strtoupper(substr($u['nama'], 0, 1))) ?></span>
+                        <img id="avatarPreviewImg" src="<?= htmlspecialchars($photoUrl, ENT_QUOTES, 'UTF-8') ?>" alt="Foto Profil" style="width:100%; height:100%; object-fit:cover; display:block;">
+                        <span id="avatarPreviewInit" style="display:none;"><?= htmlspecialchars(strtoupper(substr($u['nama'], 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
                     <?php else: ?>
                         <img id="avatarPreviewImg" src="" alt="Foto Profil" style="width:100%; height:100%; object-fit:cover; display:none;">
-                        <span id="avatarPreviewInit"><?= htmlspecialchars(strtoupper(substr($u['nama'], 0, 1))) ?></span>
+                        <span id="avatarPreviewInit"><?= htmlspecialchars(strtoupper(substr($u['nama'], 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
                     <?php endif; ?>
                 </div>
 
-                <h3 style="margin-bottom:0.2rem; font-size:1.15rem;"><?= htmlspecialchars($u['nama']) ?></h3>
-                <p class="text-muted" style="margin:0 0 0.75rem; font-size:0.86rem;"><?= htmlspecialchars($u['nim_nip']) ?> &bull; <?= htmlspecialchars($u['prodi']) ?></p>
+                <h3 style="margin-bottom:0.2rem; font-size:1.15rem;"><?= htmlspecialchars($u['nama'], ENT_QUOTES, 'UTF-8') ?></h3>
+                <p class="text-muted" style="margin:0 0 0.75rem; font-size:0.86rem;"><?= htmlspecialchars($u['nim_nip'], ENT_QUOTES, 'UTF-8') ?> &bull; <?= htmlspecialchars($u['prodi'], ENT_QUOTES, 'UTF-8') ?></p>
 
                 <div style="display:flex; justify-content:center; gap:0.45rem; flex-wrap:wrap; margin-bottom:1rem;">
-                    <span class="badge badge-success"><?= htmlspecialchars($u['role']) ?></span>
-                    <span class="badge badge-info"><?= htmlspecialchars($u['status_akun']) ?></span>
+                    <span class="badge badge-success"><?= htmlspecialchars($u['role'], ENT_QUOTES, 'UTF-8') ?></span>
+                    <span class="badge badge-info"><?= htmlspecialchars($u['status_akun'], ENT_QUOTES, 'UTF-8') ?></span>
                 </div>
 
                 <div style="border-top:1px solid #f1f5f9; padding-top:0.85rem; text-align:left; font-size:0.84rem; color:#475569; display:flex; flex-direction:column; gap:0.45rem;">
@@ -175,10 +176,17 @@ require_once __DIR__ . '/../components/header.php';
                 </div>
 
                 <?php if ($hasPhotoCol && $hasPhoto): ?>
-                    <form method="POST" style="margin-top:1rem;" data-no-ajax>
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+                    <form method="POST" style="margin-top:1rem;" data-no-ajax onsubmit="return confirmAction({
+                        form: this,
+                        title: 'Hapus Foto Profil?',
+                        subtitle: 'Foto profil saat ini akan dihapus dan diganti kembali dengan inisial nama.',
+                        confirmText: 'Ya, Hapus',
+                        cancelText: 'Batal',
+                        buttonStyle: 'danger'
+                    });">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
                         <input type="hidden" name="aksi" value="delete_photo">
-                        <button type="submit" class="btn btn-outline btn-sm" style="width:100%; justify-content:center; color:#dc2626; border-color:#fecaca !important;" onclick="return confirm('Hapus foto profil saat ini?');">
+                        <button type="submit" class="btn btn-outline btn-sm" style="width:100%; justify-content:center; color:#dc2626; border-color:#fecaca !important;">
                             <i class="bi bi-trash"></i> Hapus Foto
                         </button>
                     </form>
@@ -191,29 +199,29 @@ require_once __DIR__ . '/../components/header.php';
                 <p class="text-muted" style="margin:0 0 1.25rem; font-size:0.86rem;">NIM dan email kampus tidak dapat diubah demi keamanan akun.</p>
 
                 <form method="POST" enctype="multipart/form-data">
-                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="aksi" value="update_profile">
 
                     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:1rem;">
                         <div class="form-group">
                             <label>NIM</label>
-                            <input type="text" class="form-control" value="<?= htmlspecialchars($u['nim_nip']) ?>" disabled style="background:#f8fafc !important; color:#64748b !important;">
+                            <input type="text" class="form-control" value="<?= htmlspecialchars($u['nim_nip'], ENT_QUOTES, 'UTF-8') ?>" disabled style="background:#f8fafc !important; color:#64748b !important;">
                         </div>
                         <div class="form-group">
                             <label>Email Kampus</label>
-                            <input type="email" class="form-control" value="<?= htmlspecialchars($u['email']) ?>" disabled style="background:#f8fafc !important; color:#64748b !important;">
+                            <input type="email" class="form-control" value="<?= htmlspecialchars($u['email'], ENT_QUOTES, 'UTF-8') ?>" disabled style="background:#f8fafc !important; color:#64748b !important;">
                         </div>
                     </div>
 
                     <div class="form-group">
                         <label>Nama Lengkap</label>
-                        <input type="text" name="nama" class="form-control" value="<?= htmlspecialchars($u['nama']) ?>" required>
+                        <input type="text" name="nama" class="form-control" value="<?= htmlspecialchars($u['nama'], ENT_QUOTES, 'UTF-8') ?>" required>
                     </div>
 
                     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:1rem;">
                         <div class="form-group">
                             <label>Program Studi</label>
-                            <input type="text" name="prodi" class="form-control" value="<?= htmlspecialchars($u['prodi']) ?>" required>
+                            <input type="text" name="prodi" class="form-control" value="<?= htmlspecialchars($u['prodi'], ENT_QUOTES, 'UTF-8') ?>" required>
                         </div>
                         <div class="form-group">
                             <label>Angkatan</label>
@@ -225,6 +233,7 @@ require_once __DIR__ . '/../components/header.php';
                         <div class="form-group">
                             <label>Foto Profil <span class="text-muted" style="font-weight:400;">(JPG, PNG, WebP — maks. 2 MB)</span></label>
                             <input type="file" name="foto_profil" id="fotoProfilInput" class="form-control" accept="image/jpeg,image/png,image/webp">
+                            <small id="fotoProfilErr" class="text-muted" hidden style="color:#dc2626 !important; display:block; margin-top:0.35rem;"></small>
                         </div>
                     <?php endif; ?>
 
@@ -241,15 +250,31 @@ require_once __DIR__ . '/../components/header.php';
 </div>
 
 <script>
-    (function() {
-        var input = document.getElementById('fotoProfilInput');
-        var img   = document.getElementById('avatarPreviewImg');
-        var init  = document.getElementById('avatarPreviewInit');
+    (() => {
+        const input = document.getElementById('fotoProfilInput');
+        const img = document.getElementById('avatarPreviewImg');
+        const init = document.getElementById('avatarPreviewInit');
+        const errEl = document.getElementById('fotoProfilErr');
         if (!input || !img) return;
+
         input.addEventListener('change', function() {
-            var file = this.files && this.files[0];
+            const file = this.files && this.files[0];
+            if (errEl) {
+                errEl.hidden = true;
+                errEl.textContent = '';
+            }
             if (!file) return;
-            var reader = new FileReader();
+
+            if (file.size > 2 * 1024 * 1024) {
+                this.value = '';
+                if (errEl) {
+                    errEl.textContent = 'Ukuran foto maksimal 2 MB. Pilih file yang lebih kecil.';
+                    errEl.hidden = false;
+                }
+                return;
+            }
+
+            const reader = new FileReader();
             reader.onload = function(ev) {
                 img.src = ev.target.result;
                 img.style.display = 'block';
@@ -259,4 +284,5 @@ require_once __DIR__ . '/../components/header.php';
         });
     })();
 </script>
+<?php require_once __DIR__ . '/../components/confirm-modal.php'; ?>
 <?php require_once __DIR__ . '/../components/footer.php'; ?>

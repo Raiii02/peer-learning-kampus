@@ -1,12 +1,13 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../components/empty-state.php';
 require_role('mahasiswa');
 
 $uid = (int) $_SESSION['user_id'];
 
 $stmt = $conn->prepare("
     SELECT COUNT(*) AS total,
-           COALESCE(SUM(s.status IN ('Menunggu Pembayaran','Dibayar')), 0) AS menunggu,
+           COALESCE(SUM(s.status IN ('Menunggu','Menunggu Pembayaran','Dibayar')), 0) AS menunggu,
            COALESCE(SUM(s.status = 'Diterima' AND j.tanggal >= CURDATE()), 0) AS mendatang,
            COALESCE(SUM(s.status = 'Selesai'), 0) AS selesai
     FROM Sesi_Tutoring s
@@ -60,7 +61,7 @@ require_once __DIR__ . '/../components/header.php';
     <?php require_once __DIR__ . '/../components/sidebar.php'; ?>
 
     <div class="dashboard-main">
-        <h2>Halo, <?= htmlspecialchars($_SESSION['user_name'] ?? 'Mahasiswa') ?></h2>
+        <h2>Halo, <?= htmlspecialchars($_SESSION['user_name'] ?? 'Mahasiswa', ENT_QUOTES, 'UTF-8') ?></h2>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin: 1.5rem 0;">
             <?php foreach (['total' => 'Total Booking', 'menunggu' => 'Menunggu Bayar / Konfirmasi', 'mendatang' => 'Sesi Mendatang', 'selesai' => 'Selesai'] as $k => $label): ?>
@@ -93,26 +94,27 @@ require_once __DIR__ . '/../components/header.php';
                     <tbody>
                         <?php foreach ($sesi as $s): ?>
                             <tr>
-                                <td><?= htmlspecialchars($s['nama_mk']) ?></td>
-                                <td><?= htmlspecialchars($s['topik'] ?? '-') ?></td>
-                                <td><?= htmlspecialchars($s['tutor']) ?></td>
+                                <td><?= htmlspecialchars($s['nama_mk'], ENT_QUOTES, 'UTF-8') ?></td>
+                                <td><?= htmlspecialchars($s['topik'] ?? '-', ENT_QUOTES, 'UTF-8') ?></td>
+                                <td><?= htmlspecialchars($s['tutor'], ENT_QUOTES, 'UTF-8') ?></td>
                                 <td><?= date('d M Y', strtotime($s['tanggal'])) ?>, <?= substr($s['jam_mulai'], 0, 5) ?></td>
-                                <td><?= htmlspecialchars($s['metode']) ?></td>
-                                <td><span class="badge <?= status_badge_class($s['status']) ?>"><?= htmlspecialchars($s['status']) ?></span></td>
+                                <td><?= htmlspecialchars($s['metode'], ENT_QUOTES, 'UTF-8') ?></td>
+                                <td><span class="badge <?= status_badge_class($s['status']) ?>"><?= htmlspecialchars($s['status'], ENT_QUOTES, 'UTF-8') ?></span></td>
                                 <td><a href="booking-details.php?id=<?= (int) $s['id_sesi'] ?>" class="btn btn-outline btn-sm">Detail</a></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
             <?php else: ?>
-                <div style="text-align:center; padding:2.25rem 1rem;">
-                    <div style="font-size:2.4rem; line-height:1; margin-bottom:0.65rem;">📅</div>
-                    <h4 style="margin:0 0 0.35rem;">Belum Ada Sesi Tutoring</h4>
-                    <p class="text-muted" style="max-width:380px; margin:0 auto 1.1rem; font-size:0.9rem;">
-                        Yuk mulai belajar bareng tutor sebaya sesuai mata kuliah yang kamu butuhkan.
-                    </p>
-                    <a href="tutors.php" class="btn btn-primary btn-sm">Cari Tutor Sekarang</a>
-                </div>
+                <?php
+                render_empty_state([
+                    'icon'        => '📅',
+                    'title'       => 'Belum Ada Sesi Tutoring',
+                    'description' => 'Yuk mulai belajar bareng tutor sebaya sesuai mata kuliah yang kamu butuhkan.',
+                    'cta_label'   => 'Cari Tutor Sekarang',
+                    'cta_url'     => 'tutors.php',
+                ]);
+                ?>
             <?php endif; ?>
         </div>
 
@@ -121,26 +123,38 @@ require_once __DIR__ . '/../components/header.php';
                 <h3>Rekomendasi Tutor</h3>
                 <a href="tutors.php" class="btn btn-outline btn-sm">Semua Tutor</a>
             </div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
-                <?php foreach ($tutor as $t): ?>
-                    <div class="card">
-                        <strong><?= htmlspecialchars($t['nama']) ?></strong>
-                        <p class="text-muted"><?= htmlspecialchars($t['nama_mk']) ?></p>
-                        <p>⭐ <?= $t['rating'] ? number_format((float) $t['rating'], 1) : '-' ?> (<?= (int) $t['ulasan'] ?>)</p>
-                        <p><?= $t['tarif_per_jam'] > 0 ? rupiah($t['tarif_per_jam']) . '/jam' : 'Gratis' ?></p>
-                        <?php if ((int) ($t['slot_tersedia'] ?? 0) > 0): ?>
-                            <a href="booking.php?id=<?= (int) $t['id_tutor_mk'] ?>" class="btn btn-primary btn-sm" style="margin-top:0.5rem;">
-                                Booking (<?= (int) $t['slot_tersedia'] ?>)
-                            </a>
-                        <?php else: ?>
-                            <button type="button" class="btn btn-outline btn-sm" disabled style="margin-top:0.5rem; opacity:0.55; cursor:not-allowed;">
-                                Belum Ada Jadwal
-                            </button>
-                        <?php endif; ?>
-                    </div>
-                <?php endforeach; ?>
-                <?php if (!$tutor): ?><p class="text-muted">Belum ada tutor aktif.</p><?php endif; ?>
-            </div>
+            <?php if ($tutor): ?>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
+                    <?php foreach ($tutor as $t): ?>
+                        <div class="card">
+                            <strong><?= htmlspecialchars($t['nama'], ENT_QUOTES, 'UTF-8') ?></strong>
+                            <p class="text-muted"><?= htmlspecialchars($t['nama_mk'], ENT_QUOTES, 'UTF-8') ?></p>
+                            <p>⭐ <?= $t['rating'] ? number_format((float) $t['rating'], 1) : '-' ?> (<?= (int) $t['ulasan'] ?>)</p>
+                            <p><?= $t['tarif_per_jam'] > 0 ? rupiah($t['tarif_per_jam']) . '/jam' : 'Gratis' ?></p>
+                            <?php if ((int) ($t['slot_tersedia'] ?? 0) > 0): ?>
+                                <a href="booking.php?id=<?= (int) $t['id_tutor_mk'] ?>" class="btn btn-primary btn-sm" style="margin-top:0.5rem;">
+                                    Booking (<?= (int) $t['slot_tersedia'] ?>)
+                                </a>
+                            <?php else: ?>
+                                <button type="button" class="btn btn-outline btn-sm" disabled style="margin-top:0.5rem; opacity:0.55; cursor:not-allowed;">
+                                    Belum Ada Jadwal
+                                </button>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php else: ?>
+                <?php
+                render_empty_state([
+                    'icon'        => '🎓',
+                    'title'       => 'Belum Ada Rekomendasi Tutor',
+                    'description' => 'Punya nilai bagus di mata kuliah tertentu? Bantu temanmu dengan mendaftar jadi tutor.',
+                    'cta_label'   => 'Daftar Jadi Tutor',
+                    'cta_url'     => 'daftar-tutor.php',
+                    'cta_class'   => 'btn btn-outline btn-sm',
+                ]);
+                ?>
+            <?php endif; ?>
         </div>
     </div>
 </div>

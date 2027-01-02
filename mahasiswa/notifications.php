@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../components/notification_service.php';
+require_once __DIR__ . '/../components/empty-state.php';
 require_role('mahasiswa');
 
 $uid   = (int) $_SESSION['user_id'];
@@ -16,71 +17,296 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['flash']['success'] = 'Semua notifikasi ditandai dibaca.';
     } elseif ($aksi === 'delete' && isset($_POST['id'])) {
         deleteNotification((int) $_POST['id'], $uid);
+        $_SESSION['flash']['success'] = 'Notifikasi berhasil dihapus.';
+    } elseif ($aksi === 'delete_all') {
+        $stDel = $conn->prepare("DELETE FROM Notifikasi WHERE id_user = ?");
+        $stDel->execute([$uid]);
+        $_SESSION['flash']['success'] = 'Semua notifikasi berhasil dihapus.';
     }
     header('Location: notifications.php');
     exit;
 }
 
-$data = getUserNotifications($uid, (int) ($_GET['page'] ?? 1), 20);
+$notifData   = getUserNotifications($uid, 1, 100);
+$notifItems  = $notifData['items'] ?? [];
+$notifUnread = count(array_filter($notifItems, fn($n) => empty($n['sudah_dibaca'])));
 
 $pageTitle = 'Notifikasi - PEERS';
+$navTitle  = 'Notifikasi';
 require_once __DIR__ . '/../components/header.php';
 ?>
 <div class="dashboard-layout">
     <?php require_once __DIR__ . '/../components/sidebar.php'; ?>
     <div class="dashboard-main">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1.5rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1.25rem;">
             <div>
                 <h2 style="margin-bottom:0.15rem;">Notifikasi</h2>
                 <p class="text-muted" style="margin:0; font-size:0.9rem;">Riwayat pembaruan sesi, materi, dan aktivitas akun kamu (WIB).</p>
             </div>
-            <form method="POST">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
-                <input type="hidden" name="aksi" value="read_all">
-                <button class="btn btn-outline btn-sm"><i class="bi bi-check2-all"></i> Tandai Semua Dibaca</button>
-            </form>
-        </div>
-        <div class="card" style="padding:0.75rem !important;">
-            <?php if ($data['items']): ?>
-                <?php foreach ($data['items'] as $n): ?>
-                    <div style="padding:1rem 1.15rem; border-radius:14px; margin-bottom:0.5rem; border:1px solid <?= $n['sudah_dibaca'] ? '#f1f5f9' : '#dcfce7' ?>; display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; background:<?= $n['sudah_dibaca'] ? '#ffffff' : '#f0fdf4' ?>;">
-                        <div style="flex:1; min-width:220px;">
-                            <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-                                <strong style="color:#0f172a;"><?= htmlspecialchars($n['judul']) ?></strong>
-                                <?php if (!$n['sudah_dibaca']): ?>
-                                    <span class="badge badge-success">Baru</span>
-                                <?php endif; ?>
-                            </div>
-                            <p style="margin:0.3rem 0; color:#334155; font-size:0.92rem;"><?= htmlspecialchars($n['pesan']) ?></p>
-                            <small class="text-muted" data-ts="<?= (int) strtotime($n['created_at']) ?>" data-time="<?= htmlspecialchars($n['created_at']) ?>" title="<?= date('d M Y H:i:s', strtotime($n['created_at'])) ?> WIB">
-                                <?= date('d M Y H:i', strtotime($n['created_at'])) ?> WIB
-                            </small>
-                        </div>
-                        <div style="display:flex; gap:0.4rem; flex-shrink:0;">
-                            <?php if ($n['id_sesi']): ?>
-                                <a href="booking-details.php?id=<?= (int) $n['id_sesi'] ?>" class="btn btn-outline btn-sm">Sesi</a>
-                            <?php endif; ?>
-                            <?php if (!$n['sudah_dibaca']): ?>
-                                <form method="POST">
-                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
-                                    <input type="hidden" name="aksi" value="read">
-                                    <input type="hidden" name="id" value="<?= (int) $n['id_notifikasi'] ?>">
-                                    <button class="btn btn-outline btn-sm">Dibaca</button>
-                                </form>
-                            <?php endif; ?>
-                            <form method="POST">
-                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
-                                <input type="hidden" name="aksi" value="delete">
-                                <input type="hidden" name="id" value="<?= (int) $n['id_notifikasi'] ?>">
-                                <button class="btn btn-danger btn-sm">Hapus</button>
-                            </form>
-                        </div>
-                    </div>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <p class="text-muted" style="text-align:center; padding:2rem 0; margin:0;">Belum ada notifikasi.</p>
+            <?php if ($notifItems): ?>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                    <?php if ($notifUnread > 0): ?>
+                        <form method="POST">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="aksi" value="read_all">
+                            <button type="submit" class="btn btn-outline btn-sm"><i class="bi bi-check2-all"></i> Tandai Semua Dibaca</button>
+                        </form>
+                    <?php endif; ?>
+                    <form method="POST" onsubmit="return confirmAction({
+                        form: this,
+                        title: 'Hapus Semua Notifikasi?',
+                        subtitle: 'Seluruh riwayat notifikasi kamu akan dihapus secara permanen.',
+                        confirmText: 'Ya, Hapus Semua',
+                        cancelText: 'Batal',
+                        buttonStyle: 'danger'
+                    });">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="aksi" value="delete_all">
+                        <button type="submit" class="btn btn-danger btn-sm"><i class="bi bi-trash"></i> Hapus Semua</button>
+                    </form>
+                </div>
             <?php endif; ?>
+        </div>
+
+        <?php if ($notifItems): ?>
+            <div class="card" style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:1rem;">
+                <div class="admin-filter-pills" id="notif-filter-pills">
+                    <button type="button" class="btn btn-sm btn-primary" data-notif-filter="all">Semua (<?= count($notifItems) ?>)</button>
+                    <button type="button" class="btn btn-sm btn-outline" data-notif-filter="unread">Belum Dibaca (<?= $notifUnread ?>)</button>
+                </div>
+                <input id="notif-search" type="search" class="form-control" placeholder="Cari judul atau pesan..." style="width:240px; max-width:100%;">
+            </div>
+
+            <div style="margin-bottom:0.75rem;">
+                <small id="notif-count" class="text-muted"></small>
+            </div>
+        <?php endif; ?>
+
+        <div class="card" style="padding:0.75rem !important;">
+            <?php if ($notifItems): ?>
+                <div id="notif-list">
+                    <?php foreach ($notifItems as $n):
+                        $isUnread = empty($n['sudah_dibaca']);
+                        $ts       = (int) strtotime($n['created_at']);
+                        $waktuFmt = date('d M Y, H:i', $ts) . ' WIB';
+                        $detail   = [
+                            'id'     => (int) $n['id_notifikasi'],
+                            'judul'  => $n['judul'],
+                            'pesan'  => $n['pesan'],
+                            'waktu'  => $waktuFmt,
+                            'unread' => $isUnread,
+                            'sesi'   => !empty($n['id_sesi']) ? (int) $n['id_sesi'] : 0,
+                        ];
+                    ?>
+                        <div class="notif-row <?= $isUnread ? 'is-unread' : '' ?>" data-unread="<?= $isUnread ? '1' : '0' ?>">
+                            <div class="notif-row-main js-open-notif" data-notif="<?= htmlspecialchars(json_encode($detail, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>">
+                                <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                                    <strong class="notif-row-title"><?= htmlspecialchars($n['judul'], ENT_QUOTES, 'UTF-8') ?></strong>
+                                    <?php if ($isUnread): ?>
+                                        <span class="badge badge-success">Baru</span>
+                                    <?php endif; ?>
+                                </div>
+                                <p style="margin:0.3rem 0; color:#334155; font-size:0.92rem;"><?= htmlspecialchars($n['pesan'], ENT_QUOTES, 'UTF-8') ?></p>
+                                <small class="text-muted" data-ts="<?= $ts ?>" data-time="<?= htmlspecialchars($n['created_at'], ENT_QUOTES, 'UTF-8') ?>" title="<?= date('d M Y H:i:s', $ts) ?> WIB">
+                                    <?= $waktuFmt ?>
+                                </small>
+                            </div>
+                            <div style="display:flex; gap:0.4rem; flex-shrink:0; flex-wrap:wrap;">
+                                <?php if (!empty($n['id_sesi'])): ?>
+                                    <a href="booking-details.php?id=<?= (int) $n['id_sesi'] ?>" class="btn btn-outline btn-sm">Sesi</a>
+                                <?php endif; ?>
+                                <?php if ($isUnread): ?>
+                                    <form method="POST">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
+                                        <input type="hidden" name="aksi" value="read">
+                                        <input type="hidden" name="id" value="<?= (int) $n['id_notifikasi'] ?>">
+                                        <button type="submit" class="btn btn-outline btn-sm">Dibaca</button>
+                                    </form>
+                                <?php endif; ?>
+                                <form method="POST" onsubmit="return confirmAction({
+                                    form: this,
+                                    title: 'Hapus Notifikasi?',
+                                    subtitle: 'Notifikasi ini akan dihapus dari riwayat kamu.',
+                                    confirmText: 'Hapus',
+                                    cancelText: 'Batal',
+                                    buttonStyle: 'danger'
+                                });">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="aksi" value="delete">
+                                    <input type="hidden" name="id" value="<?= (int) $n['id_notifikasi'] ?>">
+                                    <button type="submit" class="btn btn-danger btn-sm">Hapus</button>
+                                </form>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+
+                <div id="notif-empty" hidden>
+                    <?php
+                    render_empty_state([
+                        'icon'        => '🔍',
+                        'title'       => 'Notifikasi Tidak Ditemukan',
+                        'description' => 'Tidak ada notifikasi yang cocok dengan filter atau pencarian ini.',
+                        'compact'     => true,
+                    ]);
+                    ?>
+                </div>
+            <?php else: ?>
+                <?php
+                render_empty_state([
+                    'icon'        => '🔔',
+                    'title'       => 'Belum Ada Notifikasi',
+                    'description' => 'Pembaruan sesi tutoring, pembayaran, dan moderasi materi akan muncul di sini.',
+                    'compact'     => true,
+                ]);
+                ?>
+            <?php endif; ?>
+        </div>
+
+        <?php if ($notifItems): ?>
+            <div id="notif-pager" class="admin-filter-pills" style="justify-content:center; margin-top:1.25rem;"></div>
+        <?php endif; ?>
+    </div>
+</div>
+
+<!-- Modal Detail Notifikasi -->
+<div id="notifDetailModal" class="study-confirm-overlay" role="dialog" aria-modal="true" aria-labelledby="nd-title">
+    <div class="study-confirm-card">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; margin-bottom:0.5rem;">
+            <h2 id="nd-title" class="study-confirm-title" style="margin:0;">Detail Notifikasi</h2>
+            <span id="nd-badge" class="badge badge-success" hidden>Baru</span>
+        </div>
+        <small id="nd-time" class="text-muted" style="display:block; margin-bottom:1rem;"></small>
+        <div class="study-confirm-box">
+            <p id="nd-pesan" style="margin:0; color:#334155; line-height:1.6; white-space:pre-line;"></p>
+        </div>
+        <div class="study-confirm-actions">
+            <button type="button" class="study-btn-cancel" id="nd-close">Tutup</button>
+            <a id="nd-sesi-link" href="#" class="study-btn-submit" hidden style="text-decoration:none;">Lihat Sesi</a>
         </div>
     </div>
 </div>
+
+<?php if ($notifItems): ?>
+    <script>
+        (() => {
+            const rows = Array.from(document.querySelectorAll('#notif-list .notif-row'));
+            const pills = Array.from(document.querySelectorAll('[data-notif-filter]'));
+            const search = document.getElementById('notif-search');
+            const count = document.getElementById('notif-count');
+            const empty = document.getElementById('notif-empty');
+            const pager = document.getElementById('notif-pager');
+            const modal = document.getElementById('notifDetailModal');
+            const closeBtn = document.getElementById('nd-close');
+            const PER_PAGE = 10;
+
+            let filter = 'all';
+            let page = 1;
+
+            function render() {
+                const q = search ? search.value.trim().toLowerCase() : '';
+                const matched = rows.filter((r) => {
+                    const okF = filter === 'all' || r.dataset.unread === '1';
+                    const okQ = !q || r.textContent.toLowerCase().includes(q);
+                    return okF && okQ;
+                });
+
+                const totalPages = Math.max(1, Math.ceil(matched.length / PER_PAGE));
+                if (page > totalPages) page = totalPages;
+                const slice = matched.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+                rows.forEach((r) => {
+                    r.style.display = 'none';
+                });
+                slice.forEach((r) => {
+                    r.style.display = '';
+                });
+                if (empty) empty.hidden = matched.length > 0;
+
+                if (count) {
+                    count.textContent = matched.length ?
+                        `Menampilkan ${slice.length} dari ${matched.length} notifikasi` :
+                        'Menampilkan 0 dari 0 notifikasi';
+                }
+
+                pills.forEach((p) => {
+                    const active = p.dataset.notifFilter === filter;
+                    p.className = 'btn btn-sm ' + (active ? 'btn-primary' : 'btn-outline');
+                });
+
+                pager.innerHTML = '';
+                if (totalPages > 1) {
+                    for (let i = 1; i <= totalPages; i++) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.textContent = String(i);
+                        btn.className = 'btn btn-sm ' + (i === page ? 'btn-primary' : 'btn-outline');
+                        btn.addEventListener('click', () => {
+                            page = i;
+                            render();
+                            window.scrollTo({
+                                top: 0,
+                                behavior: 'smooth'
+                            });
+                        });
+                        pager.appendChild(btn);
+                    }
+                }
+            }
+
+            pills.forEach((p) => {
+                p.addEventListener('click', () => {
+                    filter = p.dataset.notifFilter || 'all';
+                    page = 1;
+                    render();
+                });
+            });
+            if (search) {
+                search.addEventListener('input', () => {
+                    page = 1;
+                    render();
+                });
+            }
+
+            function closeDetail() {
+                if (modal) modal.classList.remove('is-open');
+            }
+
+            document.addEventListener('click', (e) => {
+                const trigger = e.target.closest('.js-open-notif');
+                if (!trigger || !modal) return;
+                try {
+                    const d = JSON.parse(trigger.dataset.notif || '{}');
+                    document.getElementById('nd-title').textContent = d.judul || 'Detail Notifikasi';
+                    document.getElementById('nd-pesan').textContent = d.pesan || '';
+                    document.getElementById('nd-time').textContent = d.waktu || '';
+                    document.getElementById('nd-badge').hidden = !d.unread;
+
+                    const sesiLink = document.getElementById('nd-sesi-link');
+                    if (d.sesi > 0) {
+                        sesiLink.href = 'booking-details.php?id=' + d.sesi;
+                        sesiLink.hidden = false;
+                    } else {
+                        sesiLink.hidden = true;
+                    }
+
+                    modal.classList.add('is-open');
+                } catch (_) {}
+            });
+
+            if (closeBtn) closeBtn.addEventListener('click', closeDetail);
+            if (modal) {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) closeDetail();
+                });
+            }
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeDetail();
+            });
+
+            render();
+        })();
+    </script>
+<?php endif; ?>
+<?php require_once __DIR__ . '/../components/confirm-modal.php'; ?>
 <?php require_once __DIR__ . '/../components/footer.php'; ?>

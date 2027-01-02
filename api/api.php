@@ -111,6 +111,12 @@ try {
             SELECT COALESCE(GROUP_CONCAT(CONCAT(id_penarikan, ':', status, ':', COALESCE(referensi_transfer, '')) ORDER BY id_penarikan DESC), '')
             FROM Penarikan WHERE id_user = $userId
         ")->fetch_row()[0];
+        $data['payments_sig'] = (string) $conn->query("
+            SELECT COALESCE(GROUP_CONCAT(CONCAT(p.id_pembayaran, ':', p.status, ':', s.status) ORDER BY p.id_pembayaran DESC), '')
+            FROM Pembayaran p
+            JOIN Sesi_Tutoring s ON s.id_sesi = p.id_sesi
+            WHERE s.id_peserta = $userId
+        ")->fetch_row()[0];
     } elseif ($role === 'Admin') {
         $data['admin'] = [
             'pending_materials'   => (int) $conn->query("SELECT COUNT(*) FROM Materi WHERE status = 'Menunggu'")->fetch_row()[0],

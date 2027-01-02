@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../components/empty-state.php';
 
 check_session_timeout();
 
@@ -9,7 +10,7 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'mahasiswa') {
     exit;
 }
 
-$uid = (int) $_SESSION['user_id'];
+$uid     = (int) $_SESSION['user_id'];
 $idTutor = (int) ($_GET['id'] ?? 0);
 
 if ($idTutor <= 0 || $idTutor === $uid) {
@@ -27,7 +28,6 @@ $stmt = $conn->prepare("
 ");
 $stmt->bind_param('i', $idTutor);
 $stmt->execute();
-
 $tutor = $stmt->get_result()->fetch_assoc();
 
 if (!$tutor) {
@@ -104,15 +104,14 @@ $stmt = $conn->prepare("
     JOIN Users p ON p.id_user = s.id_peserta
     WHERE t.id_user = ?
     ORDER BY r.created_at DESC
-    LIMIT 15
+    LIMIT 50
 ");
 $stmt->bind_param('i', $idTutor);
 $stmt->execute();
 $ulasanList = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $pageTitle = 'Profil Tutor - PEERS';
-$navTitle = 'Profil Tutor';
-
+$navTitle  = 'Profil Tutor';
 require_once __DIR__ . '/../components/header.php';
 ?>
 
@@ -120,54 +119,30 @@ require_once __DIR__ . '/../components/header.php';
     <?php require_once __DIR__ . '/../components/sidebar.php'; ?>
 
     <div class="dashboard-main">
-
-        <a href="tutors.php" class="btn btn-outline" style="margin-bottom:1rem;">
+        <a href="tutors.php" class="btn btn-outline btn-sm" style="margin-bottom:1rem;">
             &larr; Kembali ke Cari Tutor
         </a>
 
         <!-- Profil Tutor -->
         <div class="card" style="padding:2rem; margin-bottom:1.5rem;">
             <div style="display:flex; align-items:center; gap:1.5rem; flex-wrap:wrap;">
-
                 <?php
                 $tutorPhotoPath = !empty($tutor['foto_profil']) ? dirname(__DIR__) . '/' . ltrim($tutor['foto_profil'], '/') : '';
                 $tutorPhotoUrl  = ($tutorPhotoPath !== '' && is_file($tutorPhotoPath)) ? '../' . ltrim($tutor['foto_profil'], '/') : '';
                 ?>
-                <div style="
-                    width:90px;
-                    height:90px;
-                    min-width:90px;
-                    border-radius:50%;
-                    border:3px solid var(--primary-color);
-                    overflow:hidden;
-                    display:flex;
-                    align-items:center;
-                    justify-content:center;
-                    font-size:2.5rem;
-                    font-weight:700;
-                    color:var(--text-main);
-                ">
+                <div style="width:90px; height:90px; min-width:90px; border-radius:50%; border:3px solid var(--primary-color); overflow:hidden; display:flex; align-items:center; justify-content:center; font-size:2.5rem; font-weight:700; color:var(--text-main);">
                     <?php if ($tutorPhotoUrl !== ''): ?>
                         <img src="<?= htmlspecialchars($tutorPhotoUrl, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($tutor['nama'], ENT_QUOTES, 'UTF-8') ?>" style="width:100%; height:100%; object-fit:cover; display:block;">
                     <?php else: ?>
-                        <?= htmlspecialchars(strtoupper(substr($tutor['nama'], 0, 1))) ?>
+                        <?= htmlspecialchars(strtoupper(substr($tutor['nama'], 0, 1)), ENT_QUOTES, 'UTF-8') ?>
                     <?php endif; ?>
                 </div>
 
                 <div>
-                    <h2 style="margin-bottom:0.5rem;">
-                        <?= htmlspecialchars($tutor['nama']) ?>
-                    </h2>
-
-                    <p class="text-muted" style="margin-bottom:0.25rem;">
-                        <?= htmlspecialchars($tutor['prodi'] ?? '-') ?>
-                    </p>
-
-                    <p class="text-muted">
-                        Angkatan <?= htmlspecialchars($tutor['angkatan'] ?? '-') ?>
-                    </p>
+                    <h2 style="margin-bottom:0.35rem;"><?= htmlspecialchars($tutor['nama'], ENT_QUOTES, 'UTF-8') ?></h2>
+                    <p class="text-muted" style="margin:0 0 0.2rem;"><?= htmlspecialchars($tutor['prodi'] ?? '-', ENT_QUOTES, 'UTF-8') ?></p>
+                    <p class="text-muted" style="margin:0;">Angkatan <?= htmlspecialchars((string) ($tutor['angkatan'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></p>
                 </div>
-
             </div>
         </div>
 
@@ -176,46 +151,23 @@ require_once __DIR__ . '/../components/header.php';
             <h3 style="margin-bottom:1rem;">Mata Kuliah yang Diajar</h3>
 
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:1rem;">
-
                 <?php foreach ($matkulTutor as $mk): ?>
-                    <div style="
-                        border:1px solid var(--border-color);
-                        border-radius:12px;
-                        padding:1rem;
-                    ">
-
-                        <h4>
-                            <?= htmlspecialchars($mk['nama_mk']) ?>
-                        </h4>
-
-                        <p class="text-muted" style="font-size:0.85rem;">
-                            <?= htmlspecialchars($mk['kode_mk']) ?>
-                        </p>
-
-                        <p style="margin-top:0.5rem;">
-                            Nilai:
-                            <strong><?= htmlspecialchars($mk['nilai_mk']) ?></strong>
-                        </p>
-
+                    <div style="border:1px solid var(--border-color); border-radius:12px; padding:1rem;">
+                        <h4><?= htmlspecialchars($mk['nama_mk'], ENT_QUOTES, 'UTF-8') ?></h4>
+                        <p class="text-muted" style="font-size:0.85rem;"><?= htmlspecialchars($mk['kode_mk'], ENT_QUOTES, 'UTF-8') ?></p>
+                        <p style="margin-top:0.5rem;">Nilai: <strong><?= htmlspecialchars($mk['nilai_mk'], ENT_QUOTES, 'UTF-8') ?></strong></p>
                         <p>
-                            <span style="color:var(--warning-color); font-weight:700;">
-                                ★ <?= number_format((float)$mk['rating'], 1) ?>
-                            </span>
-                            <span class="text-muted">
-                                (<?= (int)$mk['ulasan'] ?> ulasan)
-                            </span>
+                            <span style="color:var(--warning-color); font-weight:700;">★ <?= number_format((float) $mk['rating'], 1) ?></span>
+                            <span class="text-muted">(<?= (int) $mk['ulasan'] ?> ulasan)</span>
                         </p>
-
                         <p style="font-weight:700; margin:0.75rem 0;">
-                            <?= (float)$mk['tarif_per_jam'] > 0
-                                ? 'Rp' . number_format((float)$mk['tarif_per_jam'], 0, ',', '.') . '/jam'
+                            <?= (float) $mk['tarif_per_jam'] > 0
+                                ? rupiah($mk['tarif_per_jam']) . '/jam'
                                 : 'Gratis' ?>
                         </p>
 
                         <?php if ((int) ($mk['slot_tersedia'] ?? 0) > 0): ?>
-                            <a href="booking.php?id=<?= (int) $mk['id_tutor_mk'] ?>"
-                                class="btn btn-primary"
-                                style="width:100%;">
+                            <a href="booking.php?id=<?= (int) $mk['id_tutor_mk'] ?>" class="btn btn-primary" style="width:100%;">
                                 Booking Sesi (<?= (int) $mk['slot_tersedia'] ?>)
                             </a>
                         <?php else: ?>
@@ -223,19 +175,16 @@ require_once __DIR__ . '/../components/header.php';
                                 Belum Ada Jadwal
                             </button>
                         <?php endif; ?>
-
                     </div>
                 <?php endforeach; ?>
-
             </div>
         </div>
 
         <!-- Jadwal Tersedia -->
-        <div class="card" style="padding:1.5rem;">
+        <div class="card" style="padding:1.5rem; margin-bottom:1.5rem;">
             <h3 style="margin-bottom:1rem;">Jadwal Tersedia</h3>
 
             <?php if ($jadwalTutor): ?>
-
                 <div style="overflow-x:auto;">
                     <table class="table">
                         <thead>
@@ -246,59 +195,96 @@ require_once __DIR__ . '/../components/header.php';
                                 <th>Metode</th>
                             </tr>
                         </thead>
-
                         <tbody>
                             <?php foreach ($jadwalTutor as $j): ?>
                                 <tr>
-                                    <td><?= htmlspecialchars($j['nama_mk']) ?></td>
-
-                                    <td>
-                                        <?= date('d M Y', strtotime($j['tanggal'])) ?>
-                                    </td>
-
-                                    <td>
-                                        <?= substr($j['jam_mulai'], 0, 5) ?>
-                                        -
-                                        <?= substr($j['jam_selesai'], 0, 5) ?>
-                                    </td>
-
-                                    <td><?= htmlspecialchars($j['metode']) ?></td>
+                                    <td><?= htmlspecialchars($j['nama_mk'], ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td><?= date('d M Y', strtotime($j['tanggal'])) ?></td>
+                                    <td><?= substr($j['jam_mulai'], 0, 5) ?> - <?= substr($j['jam_selesai'], 0, 5) ?></td>
+                                    <td><?= htmlspecialchars($j['metode'], ENT_QUOTES, 'UTF-8') ?></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
-
-                <div class="card" style="padding:1.5rem; margin-top:1.5rem;">
-                    <h3 style="margin-bottom:1rem;">Ulasan Peserta (<?= count($ulasanList) ?>)</h3>
-                    <?php if ($ulasanList): ?>
-                        <div style="display:grid; gap:0.85rem;">
-                            <?php foreach ($ulasanList as $u): ?>
-                                <div style="border:1px solid var(--border-color); border-radius:10px; padding:0.9rem;">
-                                    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
-                                        <strong><?= htmlspecialchars($u['peserta']) ?></strong>
-                                        <span style="color:var(--warning-color); font-weight:700;">★ <?= (int) $u['rating'] ?>/5</span>
-                                    </div>
-                                    <small class="text-muted"><?= htmlspecialchars($u['nama_mk']) ?> · <?= date('d M Y', strtotime($u['created_at'])) ?></small>
-                                    <p style="margin:0.45rem 0 0;"><?= $u['komentar'] ? nl2br(htmlspecialchars($u['komentar'])) : '<em class="text-muted">Tidak ada komentar.</em>' ?></p>
-                                </div>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php else: ?>
-                        <p class="text-muted" style="margin:0;">Belum ada ulasan dari peserta.</p>
-                    <?php endif; ?>
-                </div>
-
             <?php else: ?>
-
-                <p class="text-muted">
-                    Belum ada jadwal tutoring yang tersedia.
-                </p>
-
+                <?php
+                render_empty_state([
+                    'icon'        => '📅',
+                    'title'       => 'Belum Ada Jadwal Tersedia',
+                    'description' => 'Tutor ini belum membuka slot jadwal baru. Cek kembali beberapa saat lagi.',
+                    'compact'     => true,
+                ]);
+                ?>
             <?php endif; ?>
         </div>
 
+        <!-- Ulasan Peserta (terpisah dari kondisi jadwal!) -->
+        <div class="card" style="padding:1.5rem;">
+            <h3 style="margin-bottom:1rem;">Ulasan Peserta (<?= count($ulasanList) ?>)</h3>
+
+            <?php if ($ulasanList): ?>
+                <div id="tp-ulasan-list" style="display:grid; gap:0.85rem;">
+                    <?php foreach ($ulasanList as $u): ?>
+                        <div class="tp-ulasan-item" style="border:1px solid var(--border-color); border-radius:10px; padding:0.9rem;">
+                            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+                                <strong><?= htmlspecialchars($u['peserta'], ENT_QUOTES, 'UTF-8') ?></strong>
+                                <span style="color:var(--warning-color); font-weight:700;">★ <?= (int) $u['rating'] ?>/5</span>
+                            </div>
+                            <small class="text-muted"><?= htmlspecialchars($u['nama_mk'], ENT_QUOTES, 'UTF-8') ?> · <?= date('d M Y', strtotime($u['created_at'])) ?></small>
+                            <p style="margin:0.45rem 0 0;"><?= $u['komentar'] ? nl2br(htmlspecialchars($u['komentar'], ENT_QUOTES, 'UTF-8')) : '<em class="text-muted">Tidak ada komentar.</em>' ?></p>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+                <div id="tp-ulasan-pager" class="admin-filter-pills" style="justify-content:center; margin-top:1rem;"></div>
+            <?php else: ?>
+                <?php
+                render_empty_state([
+                    'icon'        => '⭐',
+                    'title'       => 'Belum Ada Ulasan',
+                    'description' => 'Belum ada peserta yang memberikan ulasan untuk tutor ini.',
+                    'compact'     => true,
+                ]);
+                ?>
+            <?php endif; ?>
+        </div>
     </div>
 </div>
+
+<?php if ($ulasanList): ?>
+    <script>
+        (() => {
+            const items = Array.from(document.querySelectorAll('#tp-ulasan-list .tp-ulasan-item'));
+            const pager = document.getElementById('tp-ulasan-pager');
+            const PER_PAGE = 5;
+            let page = 1;
+
+            function render() {
+                const totalPages = Math.max(1, Math.ceil(items.length / PER_PAGE));
+                if (page > totalPages) page = totalPages;
+                const start = (page - 1) * PER_PAGE;
+                items.forEach((el, i) => {
+                    el.style.display = (i >= start && i < start + PER_PAGE) ? '' : 'none';
+                });
+                pager.innerHTML = '';
+                if (totalPages > 1) {
+                    for (let i = 1; i <= totalPages; i++) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.textContent = String(i);
+                        btn.className = 'btn btn-sm ' + (i === page ? 'btn-primary' : 'btn-outline');
+                        btn.addEventListener('click', () => {
+                            page = i;
+                            render();
+                        });
+                        pager.appendChild(btn);
+                    }
+                }
+            }
+
+            render();
+        })();
+    </script>
+<?php endif; ?>
 
 <?php require_once __DIR__ . '/../components/footer.php'; ?>

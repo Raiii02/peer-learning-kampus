@@ -50,7 +50,7 @@ require_once __DIR__ . '/../components/header.php';
             </a>
         </div>
 
-        <div style="display:grid; grid-template-columns:minmax(0, 1.3fr) minmax(260px, 0.9fr); gap:1.5rem; align-items:start;">
+        <div class="settings-grid">
             <!-- KARTU GANTI PASSWORD -->
             <div class="card">
                 <h3 style="margin-bottom:0.25rem; font-size:1.1rem;">Ganti Password</h3>
@@ -112,7 +112,17 @@ require_once __DIR__ . '/../components/header.php';
                         <strong style="color:#0f172a;">2 jam tidak aktif</strong>
                     </div>
                 </div>
-                <a href="../auth/logout.php" class="btn btn-outline btn-sm" style="width:100%; justify-content:center; margin-top:1.1rem; color:#dc2626; border-color:#fecaca !important;">
+                <a href="../auth/logout.php"
+                    class="btn btn-outline btn-sm"
+                    style="width:100%; justify-content:center; margin-top:1.1rem; color:#dc2626; border-color:#fecaca !important;"
+                    onclick="return confirmAction({
+                                title: 'Keluar dari Akun?',
+                                subtitle: 'Kamu harus login kembali untuk mengakses dashboard PEERS.',
+                                confirmText: 'Ya, Keluar',
+                                cancelText: 'Batal',
+                                buttonStyle: 'danger',
+                                callback: () => { window.location.href = '../auth/logout.php'; }
+                            });">
                     <i class="bi bi-box-arrow-right"></i> Keluar dari Akun
                 </a>
             </div>
@@ -134,4 +144,5 @@ require_once __DIR__ . '/../components/header.php';
         }
     }
 </script>
+<?php require_once __DIR__ . '/../components/confirm-modal.php'; ?>
 <?php require_once __DIR__ . '/../components/footer.php'; ?>

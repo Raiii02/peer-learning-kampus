@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../components/empty-state.php';
 
 check_session_timeout();
 
@@ -46,7 +47,7 @@ require_once __DIR__ . '/../components/header.php';
     <?php require_once __DIR__ . '/../components/sidebar.php'; ?>
 
     <div class="dashboard-main">
-        <form id="filter" class="card" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; align-items: end; margin-bottom: 1.5rem;">
+        <form id="filter" class="card" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; align-items: end; margin-bottom: 1rem;">
             <div>
                 <label class="form-label">Nama Tutor</label>
                 <input type="text" name="q" class="form-control" placeholder="Masukkan nama tutor">
@@ -54,9 +55,11 @@ require_once __DIR__ . '/../components/header.php';
             <div>
                 <label class="form-label">Mata Kuliah</label>
                 <select name="id_mk" class="form-control">
-                    <option value="" style="color: #000;">Semua</option>
+                    <option value="">Semua</option>
                     <?php foreach ($matkul as $m): ?>
-                        <option value="<?= (int) $m['id_mk'] ?>" data-kode="<?= htmlspecialchars($m['kode_mk']) ?>" style="color: #000;"><?= htmlspecialchars($m['kode_mk'] . ' - ' . $m['nama_mk']) ?></option>
+                        <option value="<?= (int) $m['id_mk'] ?>" data-kode="<?= htmlspecialchars($m['kode_mk'], ENT_QUOTES, 'UTF-8') ?>">
+                            <?= htmlspecialchars($m['kode_mk'] . ' - ' . $m['nama_mk'], ENT_QUOTES, 'UTF-8') ?>
+                        </option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -67,18 +70,18 @@ require_once __DIR__ . '/../components/header.php';
             <div>
                 <label class="form-label">Program Studi</label>
                 <select name="prodi" class="form-control">
-                    <option value="" style="color: #000;">Semua</option>
+                    <option value="">Semua</option>
                     <?php foreach ($prodiList as $p): ?>
-                        <option value="<?= htmlspecialchars($p['prodi']) ?>" style="color: #000;"><?= htmlspecialchars($p['prodi']) ?></option>
+                        <option value="<?= htmlspecialchars($p['prodi'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($p['prodi'], ENT_QUOTES, 'UTF-8') ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
             <div>
                 <label class="form-label">Min Rating</label>
                 <select name="rating" class="form-control">
-                    <option value="" style="color: #000;">Semua</option>
+                    <option value="">Semua</option>
                     <?php foreach ([4.5, 4.0, 3.5] as $r): ?>
-                        <option value="<?= $r ?>" style="color: #000;"><?= number_format($r, 1) ?>+ ★</option>
+                        <option value="<?= $r ?>"><?= number_format($r, 1) ?>+ ★</option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -87,28 +90,43 @@ require_once __DIR__ . '/../components/header.php';
             </div>
         </form>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
+            <small id="tutor-count" class="text-muted"></small>
+        </div>
+
+        <div id="tutor-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem;">
             <?php foreach ($tutors as $t): ?>
                 <div class="kartu"
-                    data-nama="<?= htmlspecialchars(strtolower($t['nama'])) ?>"
-                    data-mk="<?= htmlspecialchars($t['kode_mk']) ?>"
-                    data-prodi="<?= htmlspecialchars($t['prodi'] ?? '') ?>"
+                    data-nama="<?= htmlspecialchars(strtolower($t['nama']), ENT_QUOTES, 'UTF-8') ?>"
+                    data-mk="<?= htmlspecialchars($t['kode_mk'], ENT_QUOTES, 'UTF-8') ?>"
+                    data-prodi="<?= htmlspecialchars($t['prodi'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
                     data-rating="<?= (float) $t['rating'] ?>">
                     <?php require __DIR__ . '/../components/tutor-card.php'; ?>
                 </div>
             <?php endforeach; ?>
         </div>
-        <div id="halaman" style="display: flex; gap: 0.5rem; justify-content: center; margin-top: 1.5rem;"></div>
-        <p id="kosong" class="text-muted" <?= $tutors ? 'hidden' : '' ?>>Belum ada tutor yang cocok.</p>
+
+        <div id="kosong" <?= $tutors ? 'hidden' : '' ?>>
+            <?php
+            render_empty_state([
+                'icon'        => '🔍',
+                'title'       => 'Belum Ada Tutor yang Cocok',
+                'description' => 'Coba ubah kata kunci, mata kuliah, atau filter rating untuk melihat tutor lain.',
+            ]);
+            ?>
+        </div>
+
+        <div id="halaman" class="admin-filter-pills" style="justify-content: center; margin-top: 1.5rem;"></div>
     </div>
 </div>
 
 <script>
     (() => {
         const form = document.getElementById('filter');
-        const kartu = document.querySelectorAll('.kartu');
-
+        const kartu = Array.from(document.querySelectorAll('.kartu'));
         const nav = document.getElementById('halaman');
+        const counter = document.getElementById('tutor-count');
+        const kosong = document.getElementById('kosong');
         const perHalaman = 6;
         let halaman = 1;
 
@@ -118,9 +136,9 @@ require_once __DIR__ . '/../components/header.php';
             const kode = f.module.value.trim().toLowerCase();
             const mk = f.id_mk.selectedIndex > 0 ? f.id_mk.selectedOptions[0].dataset.kode : '';
             const prodi = f.prodi.value;
-            const rating = Number(f.rating.value);
+            const rating = Number(f.rating.value) || 0;
 
-            const cocok = [...kartu].filter((k) => {
+            const cocok = kartu.filter((k) => {
                 const d = k.dataset;
                 return d.nama.includes(nama) &&
                     d.mk.toLowerCase().includes(kode) &&
@@ -129,27 +147,46 @@ require_once __DIR__ . '/../components/header.php';
                     Number(d.rating) >= rating;
             });
 
-            const total = Math.ceil(cocok.length / perHalaman);
+            const total = Math.max(1, Math.ceil(cocok.length / perHalaman));
+            if (halaman > total) halaman = total;
+
             const awal = (halaman - 1) * perHalaman;
-            kartu.forEach((k) => k.hidden = true);
-            cocok.slice(awal, awal + perHalaman).forEach((k) => k.hidden = false);
-            document.getElementById('kosong').hidden = cocok.length > 0;
+            const slice = cocok.slice(awal, awal + perHalaman);
+
+            kartu.forEach((k) => {
+                k.hidden = true;
+            });
+            slice.forEach((k) => {
+                k.hidden = false;
+            });
+
+            kosong.hidden = cocok.length > 0;
+            if (counter) {
+                counter.textContent = cocok.length ?
+                    `Menampilkan ${slice.length} dari ${cocok.length} tutor` :
+                    'Menampilkan 0 dari 0 tutor';
+            }
 
             nav.innerHTML = '';
-            for (let i = 1; i <= total; i++) {
-                const tombol = document.createElement('button');
-                tombol.type = 'button';
-                tombol.textContent = i;
-                tombol.className = 'btn btn-sm ' + (i === halaman ? 'btn-primary' : 'btn-outline');
-                tombol.onclick = () => {
-                    halaman = i;
-                    tampilkan();
-                };
-                nav.appendChild(tombol);
+            if (total > 1) {
+                for (let i = 1; i <= total; i++) {
+                    const tombol = document.createElement('button');
+                    tombol.type = 'button';
+                    tombol.textContent = String(i);
+                    tombol.className = 'btn btn-sm ' + (i === halaman ? 'btn-primary' : 'btn-outline');
+                    tombol.addEventListener('click', () => {
+                        halaman = i;
+                        tampilkan();
+                        window.scrollTo({
+                            top: 0,
+                            behavior: 'smooth'
+                        });
+                    });
+                    nav.appendChild(tombol);
+                }
             }
         }
 
-        // filter berubah: balik ke halaman 1
         function saring() {
             halaman = 1;
             tampilkan();
@@ -158,7 +195,7 @@ require_once __DIR__ . '/../components/header.php';
         form.addEventListener('input', saring);
         form.addEventListener('change', saring);
         form.addEventListener('submit', (e) => e.preventDefault());
-        form.addEventListener('reset', () => setTimeout(saring));
+        form.addEventListener('reset', () => setTimeout(saring, 0));
         tampilkan();
     })();
 </script>

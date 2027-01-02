@@ -1,13 +1,11 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../components/empty-state.php';
 
 check_session_timeout();
 
-if (
-    !isset($_SESSION['user_id']) ||
-    ($_SESSION['role'] ?? '') !== 'mahasiswa'
-) {
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'mahasiswa') {
     header('Location: ../index.php');
     exit;
 }
@@ -31,12 +29,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Form kedaluwarsa atau file terlalu besar, coba lagi.';
     } elseif (!$idMk || !in_array($nilai, $daftarNilai, true)) {
         $error = 'Pilih mata kuliah dan nilai.';
-    } elseif (!ctype_digit($tarif) || $tarif > 1000000) {
+    } elseif (!ctype_digit($tarif) || (int) $tarif > 1000000) {
         $error = 'Tarif harus angka 0 sampai 1.000.000.';
     } elseif (!$file || $file['error'] !== UPLOAD_ERR_OK || $file['size'] > 2 * 1024 * 1024) {
-        $error = 'Upload KHS, maksimal 2 MB.';
+        $error = 'Upload bukti KHS, maksimal 2 MB.';
     } else {
-        $ext = $tipe[mime_content_type($file['tmp_name'])] ?? null;
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mime  = $finfo->file($file['tmp_name']);
+        $ext   = $tipe[$mime] ?? null;
         if (!$ext) {
             $error = 'File harus PDF, JPG, atau PNG.';
         }
@@ -56,9 +56,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $lama = $cek->get_result()->fetch_assoc();
 
         if ($lama && $lama['status_verifikasi'] !== 'Ditolak') {
-            $error = 'Mata kuliah ini udah pernah lu ajukan.';
+            $error = 'Mata kuliah ini sudah pernah kamu ajukan.';
         } else {
-            // folder KHS ditutup dari akses langsung
+            // Folder KHS ditutup dari akses langsung
             $dir = __DIR__ . '/../uploads/khs';
             if (!is_dir($dir)) {
                 mkdir($dir, 0755, true);
@@ -69,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $namaFile = bin2hex(random_bytes(16)) . ".$ext";
 
             if (!move_uploaded_file($file['tmp_name'], "$dir/$namaFile")) {
-                $error = 'Gagal nyimpen file.';
+                $error = 'Gagal menyimpan file KHS.';
             } else {
                 if ($lama) {
                     $s = $conn->prepare("UPDATE Tutor_Mata_Kuliah SET nilai_mk = ?, bukti_nilai = ?, tarif_per_jam = ?, status_verifikasi = 'Menunggu', id_admin = NULL, tanggal_verifikasi = NULL, alasan_penolakan = NULL, tanggal_daftar = NOW() WHERE id_tutor_mk = ?");
@@ -90,9 +90,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $matkul = $conn->query("SELECT id_mk, kode_mk, nama_mk FROM Mata_Kuliah ORDER BY nama_mk")->fetch_all(MYSQLI_ASSOC);
 
-$s = $conn->prepare("SELECT m.nama_mk, t.nilai_mk, t.tarif_per_jam, t.status_verifikasi, t.alasan_penolakan
-    FROM Tutor_Mata_Kuliah t JOIN Mata_Kuliah m ON m.id_mk = t.id_mk
-    WHERE t.id_user = ? ORDER BY t.tanggal_daftar DESC");
+$s = $conn->prepare("
+    SELECT m.nama_mk, t.nilai_mk, t.tarif_per_jam, t.status_verifikasi, t.alasan_penolakan
+    FROM Tutor_Mata_Kuliah t
+    JOIN Mata_Kuliah m ON m.id_mk = t.id_mk
+    WHERE t.id_user = ?
+    ORDER BY t.tanggal_daftar DESC
+");
 $s->execute([$uid]);
 $riwayat = $s->get_result()->fetch_all(MYSQLI_ASSOC);
 
@@ -108,17 +112,17 @@ require_once __DIR__ . '/../components/header.php';
         <div class="card" style="margin-bottom: 2rem;">
             <h3>Ajukan Mata Kuliah</h3>
             <?php if ($error): ?>
-                <div class="alert alert-danger"><?= htmlspecialchars($error) ?></div>
+                <div class="alert alert-danger" style="margin-top:0.75rem;"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
             <?php endif; ?>
 
-            <form method="POST" enctype="multipart/form-data">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+            <form method="POST" enctype="multipart/form-data" style="margin-top:1rem;">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
                 <div class="form-group">
                     <label class="form-label">Mata Kuliah</label>
                     <select name="id_mk" class="form-control" required>
                         <option value="">Pilih mata kuliah</option>
                         <?php foreach ($matkul as $m): ?>
-                            <option value="<?= (int) $m['id_mk'] ?>" style="color: #000;"><?= htmlspecialchars($m['kode_mk'] . ' - ' . $m['nama_mk']) ?></option>
+                            <option value="<?= (int) $m['id_mk'] ?>"><?= htmlspecialchars($m['kode_mk'] . ' - ' . $m['nama_mk'], ENT_QUOTES, 'UTF-8') ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -126,7 +130,7 @@ require_once __DIR__ . '/../components/header.php';
                     <label class="form-label">Nilai</label>
                     <select name="nilai_mk" class="form-control" required>
                         <?php foreach ($daftarNilai as $n): ?>
-                            <option value="<?= $n ?>" style="color: #000;"><?= $n ?></option>
+                            <option value="<?= $n ?>"><?= $n ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -143,7 +147,7 @@ require_once __DIR__ . '/../components/header.php';
         </div>
 
         <div class="card" style="overflow-x: auto;">
-            <h3>Riwayat Pengajuan</h3>
+            <h3 style="margin-bottom:0.85rem;">Riwayat Pengajuan</h3>
             <?php if ($riwayat): ?>
                 <table class="table">
                     <thead>
@@ -157,13 +161,13 @@ require_once __DIR__ . '/../components/header.php';
                     <tbody>
                         <?php foreach ($riwayat as $r): ?>
                             <tr>
-                                <td><?= htmlspecialchars($r['nama_mk']) ?></td>
-                                <td><?= htmlspecialchars($r['nilai_mk']) ?></td>
-                                <td><?= $r['tarif_per_jam'] > 0 ? 'Rp' . number_format((float) $r['tarif_per_jam'], 0, ',', '.') : 'Gratis' ?></td>
+                                <td><?= htmlspecialchars($r['nama_mk'], ENT_QUOTES, 'UTF-8') ?></td>
+                                <td><strong><?= htmlspecialchars($r['nilai_mk'], ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                <td><?= (float) $r['tarif_per_jam'] > 0 ? rupiah($r['tarif_per_jam']) . '/jam' : 'Gratis' ?></td>
                                 <td>
-                                    <?= htmlspecialchars($r['status_verifikasi']) ?>
-                                    <?php if ($r['alasan_penolakan']): ?>
-                                        <br><span class="text-muted"><?= htmlspecialchars($r['alasan_penolakan']) ?></span>
+                                    <span class="badge <?= status_badge_class($r['status_verifikasi']) ?>"><?= htmlspecialchars($r['status_verifikasi'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    <?php if (!empty($r['alasan_penolakan'])): ?>
+                                        <br><small class="text-muted"><?= htmlspecialchars($r['alasan_penolakan'], ENT_QUOTES, 'UTF-8') ?></small>
                                     <?php endif; ?>
                                 </td>
                             </tr>
@@ -171,7 +175,14 @@ require_once __DIR__ . '/../components/header.php';
                     </tbody>
                 </table>
             <?php else: ?>
-                <p class="text-muted">Belum ada pengajuan.</p>
+                <?php
+                render_empty_state([
+                    'icon'        => '🎓',
+                    'title'       => 'Belum Ada Pengajuan',
+                    'description' => 'Ajukan mata kuliah yang kamu kuasai beserta bukti KHS untuk mulai mengajar di PEERS.',
+                    'compact'     => true,
+                ]);
+                ?>
             <?php endif; ?>
         </div>
     </div>

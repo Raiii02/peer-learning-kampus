@@ -150,10 +150,10 @@ if (
 ) {
     $cek = midtrans_check_status($pembayaran['order_id']);
     if ($cek['ok']) {
-        $d  = $cek['data'];
-        $ts = $d['transaction_status'] ?? '';
-        $fs = $d['fraud_status'] ?? '';
-        $trxId = $d['transaction_id'] ?? null;
+        $d      = $cek['data'];
+        $ts     = $d['transaction_status'] ?? '';
+        $fs     = $d['fraud_status'] ?? '';
+        $trxId  = $d['transaction_id'] ?? null;
         $metode = strtoupper(str_replace('_', ' ', $d['payment_type'] ?? 'Midtrans'));
         if ($metode === 'BANK TRANSFER' && !empty($d['va_numbers'][0]['bank'])) {
             $metode = 'VA ' . strtoupper($d['va_numbers'][0]['bank']);
@@ -200,34 +200,38 @@ if (
 }
 
 $pageTitle = 'Detail Sesi - PEERS';
+$navTitle  = 'Detail Sesi';
 require_once __DIR__ . '/../components/header.php';
 ?>
 <div class="dashboard-layout">
     <?php require_once __DIR__ . '/../components/sidebar.php'; ?>
     <div class="dashboard-main">
         <div class="card" style="max-width:780px; margin-bottom:1.5rem;">
-            <span class="badge <?= status_badge_class($b['status']) ?>"><?= htmlspecialchars($b['status']) ?></span>
-            <h2 style="margin-top:0.5rem;"><?= htmlspecialchars($b['topik']) ?></h2>
-            <p class="text-muted"><?= htmlspecialchars($b['nama_mk']) ?></p>
-            <p>Tutor: <strong><?= htmlspecialchars($b['tutor']) ?></strong> (<?= htmlspecialchars($b['email']) ?>)</p>
-            <p>📅 <?= date('d M Y', strtotime($b['tanggal'])) ?>, <?= substr($b['jam_mulai'], 0, 5) ?>–<?= substr($b['jam_selesai'], 0, 5) ?> (<?= htmlspecialchars($b['metode']) ?>)</p>
+            <span class="badge <?= status_badge_class($b['status']) ?>"><?= htmlspecialchars($b['status'], ENT_QUOTES, 'UTF-8') ?></span>
+            <h2 style="margin-top:0.5rem;"><?= htmlspecialchars($b['topik'], ENT_QUOTES, 'UTF-8') ?></h2>
+            <p class="text-muted"><?= htmlspecialchars($b['nama_mk'], ENT_QUOTES, 'UTF-8') ?></p>
+            <p>Tutor: <strong><?= htmlspecialchars($b['tutor'], ENT_QUOTES, 'UTF-8') ?></strong> (<?= htmlspecialchars($b['email'], ENT_QUOTES, 'UTF-8') ?>)</p>
+            <p>📅 <?= date('d M Y', strtotime($b['tanggal'])) ?>, <?= substr($b['jam_mulai'], 0, 5) ?>–<?= substr($b['jam_selesai'], 0, 5) ?> (<?= htmlspecialchars($b['metode'], ENT_QUOTES, 'UTF-8') ?>)</p>
             <p>Tarif: <strong><?= $b['tarif_saat_booking'] > 0 ? rupiah($b['tarif_saat_booking']) . '/jam' : 'Gratis' ?></strong></p>
+
             <?php if ($pembayaran): ?>
-                <p>Pembayaran: <code><?= htmlspecialchars($pembayaran['order_id']) ?></code> — <span class="badge <?= status_badge_class($pembayaran['status']) ?>"><?= htmlspecialchars($pembayaran['status']) ?></span> (<?= htmlspecialchars($pembayaran['metode']) ?>)</p>
+                <p>Pembayaran: <code><?= htmlspecialchars($pembayaran['order_id'], ENT_QUOTES, 'UTF-8') ?></code> — <span class="badge <?= status_badge_class($pembayaran['status']) ?>"><?= htmlspecialchars($pembayaran['status'], ENT_QUOTES, 'UTF-8') ?></span> (<?= htmlspecialchars($pembayaran['metode'], ENT_QUOTES, 'UTF-8') ?>)</p>
             <?php endif; ?>
+
             <?php if ($b['status'] === 'Menunggu Pembayaran' && $pembayaran && $pembayaran['status'] === 'Menunggu' && !empty($pembayaran['waktu_kedaluwarsa'])): ?>
                 <p style="font-size:0.9rem; color:#b45309;">
                     ⏳ Batas waktu bayar: <strong><?= date('d M Y, H:i', strtotime($pembayaran['waktu_kedaluwarsa'])) ?> WIB</strong> (otomatis dibatalkan jika lewat 24 jam).
                 </p>
             <?php endif; ?>
+
             <?php if ($b['catatan_tutor']): ?>
                 <?php $isLink = filter_var($b['catatan_tutor'], FILTER_VALIDATE_URL) && preg_match('/^https?:\/\//i', $b['catatan_tutor']); ?>
                 <div style="margin-top:0.75rem; padding:0.75rem; background:var(--bg-secondary, #f5f7fb); border-radius:8px;">
                     <?php if ($isLink): ?>
                         <strong>Link Pertemuan Online:</strong><br>
-                        <a href="<?= htmlspecialchars($b['catatan_tutor']) ?>" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="margin-top:0.4rem;">🎥 Gabung Sesi Online</a>
+                        <a href="<?= htmlspecialchars($b['catatan_tutor'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="margin-top:0.4rem;">🎥 Gabung Sesi Online</a>
                     <?php else: ?>
-                        <strong><?= $b['metode'] === 'Tatap Muka' ? 'Lokasi / Ruangan' : 'Catatan Tutor' ?>:</strong> <?= nl2br(htmlspecialchars($b['catatan_tutor'])) ?>
+                        <strong><?= $b['metode'] === 'Tatap Muka' ? 'Lokasi / Ruangan' : 'Catatan Tutor' ?>:</strong> <?= nl2br(htmlspecialchars($b['catatan_tutor'], ENT_QUOTES, 'UTF-8')) ?>
                     <?php endif; ?>
                 </div>
             <?php endif; ?>
@@ -237,12 +241,18 @@ require_once __DIR__ . '/../components/header.php';
 
                 <?php if ($b['status'] === 'Menunggu Pembayaran' && (float) $b['tarif_saat_booking'] > 0): ?>
                     <?php if (midtrans_is_configured()): ?>
-                        <button type="button" id="btn-midtrans-pay" class="btn btn-success" data-sesi="<?= (int) $id ?>" data-csrf="<?= htmlspecialchars($token) ?>">
+                        <button type="button" id="btn-midtrans-pay" class="btn btn-success" data-sesi="<?= (int) $id ?>" data-csrf="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
                             💳 Bayar Sekarang (<?= rupiah($b['tarif_saat_booking']) ?>)
                         </button>
                     <?php else: ?>
-                        <form method="POST" style="display:inline;">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+                        <form method="POST" style="display:inline;" onsubmit="return confirmAction({
+                            form: this,
+                            title: 'Bayar Sesi (Simulasi)?',
+                            subtitle: 'Mode lokal aktif. Status pembayaran akan langsung ditandai Lunas via QRIS simulasi.',
+                            confirmText: 'Ya, Bayar',
+                            cancelText: 'Batal'
+                        });">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
                             <input type="hidden" name="aksi" value="bayar">
                             <input type="hidden" name="metode" value="QRIS">
                             <button type="submit" class="btn btn-success">💳 Bayar Sekarang</button>
@@ -250,17 +260,20 @@ require_once __DIR__ . '/../components/header.php';
                     <?php endif; ?>
                 <?php endif; ?>
 
-                <?php if ($bisaBatal): ?>
-                    <form method="POST" style="display:inline;" onsubmit="return confirmAction({
+                <?php if ($bisaBatal):
+                    $cancelSub   = json_encode('Sesi tutoring "' . $b['topik'] . '" akan dibatalkan dan slot jadwal akan dibuka kembali.', JSON_UNESCAPED_UNICODE);
+                    $cancelAlert = json_encode($b['status'] === 'Menunggu Pembayaran' ? 'Tagihan pembayaran yang masih menunggu akan ikut dibatalkan.' : 'Tindakan ini tidak dapat dibatalkan.', JSON_UNESCAPED_UNICODE);
+                ?>
+                    <form method="POST" style="display:inline;" onsubmit='return confirmAction({
                         form: this,
-                        title: 'Batalkan Sesi?',
-                        subtitle: 'Sesi tutoring &quot;<?= htmlspecialchars($b['topik'], ENT_QUOTES, 'UTF-8') ?>&quot; akan dibatalkan dan slot jadwal akan dibuka kembali.',
-                        alertText: '<?= $b['status'] === 'Menunggu Pembayaran' ? 'Tagihan pembayaran yang masih menunggu akan ikut dibatalkan.' : 'Tindakan ini tidak dapat dibatalkan.' ?>',
-                        confirmText: 'Ya, Batalkan',
-                        cancelText: 'Kembali',
-                        buttonStyle: 'danger'
-                    });">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+                        title: "Batalkan Sesi?",
+                        subtitle: <?= htmlspecialchars($cancelSub, ENT_QUOTES, 'UTF-8') ?>,
+                        alertText: <?= htmlspecialchars($cancelAlert, ENT_QUOTES, 'UTF-8') ?>,
+                        confirmText: "Ya, Batalkan",
+                        cancelText: "Kembali",
+                        buttonStyle: "danger"
+                    });'>
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
                         <input type="hidden" name="aksi" value="batal">
                         <button type="submit" class="btn btn-danger">Batalkan Sesi</button>
                     </form>
@@ -269,9 +282,9 @@ require_once __DIR__ . '/../components/header.php';
 
             <?php if ($b['status'] === 'Menunggu Pembayaran' && (float) $b['tarif_saat_booking'] > 0 && midtrans_is_configured()): ?>
                 <div id="midtrans-msg" style="display:none; margin-top:0.85rem;"></div>
-                <script src="<?= htmlspecialchars(midtrans_snap_js_url()) ?>" data-client-key="<?= htmlspecialchars(MIDTRANS_CLIENT_KEY) ?>"></script>
+                <script src="<?= htmlspecialchars(midtrans_snap_js_url(), ENT_QUOTES, 'UTF-8') ?>" data-client-key="<?= htmlspecialchars(MIDTRANS_CLIENT_KEY, ENT_QUOTES, 'UTF-8') ?>"></script>
                 <script>
-                    (function() {
+                    (() => {
                         const btn = document.getElementById('btn-midtrans-pay');
                         const msgBox = document.getElementById('midtrans-msg');
                         if (!btn) return;
@@ -314,26 +327,26 @@ require_once __DIR__ . '/../components/header.php';
                                 }
 
                                 window.snap.pay(data.snap_token, {
-                                    onSuccess: function() {
+                                    onSuccess: () => {
                                         showMsg('Pembayaran berhasil! Memuat ulang status...', 'success');
                                         setTimeout(() => location.replace('booking-details.php?id=<?= (int) $id ?>'), 1200);
                                     },
-                                    onPending: function() {
+                                    onPending: () => {
                                         showMsg('Menunggu pembayaran diselesaikan.', 'info');
                                         btn.disabled = false;
                                         btn.textContent = oldText;
                                     },
-                                    onError: function() {
+                                    onError: () => {
                                         showMsg('Pembayaran gagal diproses. Silakan coba lagi.', 'danger');
                                         btn.disabled = false;
                                         btn.textContent = oldText;
                                     },
-                                    onClose: function() {
+                                    onClose: () => {
                                         btn.disabled = false;
                                         btn.textContent = oldText;
                                     }
                                 });
-                            } catch (err) {
+                            } catch (_) {
                                 showMsg('Koneksi ke server gagal. Coba beberapa saat lagi.', 'danger');
                                 btn.disabled = false;
                                 btn.textContent = oldText;
@@ -341,14 +354,6 @@ require_once __DIR__ . '/../components/header.php';
                         }
 
                         btn.addEventListener('click', startPay);
-
-                        // Auto-buka popup Midtrans kalau baru redirect dari Kirim Booking (?pay=1)
-                        // if (new URLSearchParams(location.search).get('pay') === '1') {
-                        //     const url = new URL(location.href);
-                        //     url.searchParams.delete('pay');
-                        //     history.replaceState({}, '', url.toString());
-                        //     setTimeout(startPay, 350);
-                        // }
                     })();
                 </script>
             <?php endif; ?>
@@ -358,7 +363,7 @@ require_once __DIR__ . '/../components/header.php';
             <div class="card" style="max-width:780px; margin-bottom:1.5rem;">
                 <h3>⭐ Ulasan Sesi</h3>
                 <form method="POST" style="margin-top:0.75rem;">
-                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="aksi" value="ulasan">
                     <div class="form-group">
                         <label>Rating (1–5)</label>
@@ -370,7 +375,7 @@ require_once __DIR__ . '/../components/header.php';
                     </div>
                     <div class="form-group">
                         <label>Komentar</label>
-                        <textarea name="komentar" class="form-control" rows="3" placeholder="Gimana pengalaman belajar bareng tutor ini?"><?= htmlspecialchars($ulasan['komentar'] ?? '') ?></textarea>
+                        <textarea name="komentar" class="form-control" rows="3" placeholder="Gimana pengalaman belajar bareng tutor ini?"><?= htmlspecialchars($ulasan['komentar'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
                     </div>
                     <button type="submit" class="btn btn-primary"><?= $ulasan ? 'Update Ulasan' : 'Kirim Ulasan' ?></button>
                 </form>
@@ -379,7 +384,7 @@ require_once __DIR__ . '/../components/header.php';
 
         <?php if (in_array($b['status'], ['Diterima', 'Selesai'], true)): ?>
             <?php
-            $hasilMap   = [];
+            $hasilMap = [];
             foreach ($hasilList as $h) {
                 $hasilMap[$h['tahap']] = $h;
             }
@@ -403,8 +408,8 @@ require_once __DIR__ . '/../components/header.php';
                         <tbody>
                             <?php foreach ($hasilList as $h): ?>
                                 <tr>
-                                    <td><span class="badge <?= $h['tahap'] === 'Sesudah' ? 'badge-success' : 'badge-warning' ?>"><?= htmlspecialchars($h['tahap']) ?></span></td>
-                                    <td><?= htmlspecialchars($h['jenis_asesmen']) ?></td>
+                                    <td><span class="badge <?= $h['tahap'] === 'Sesudah' ? 'badge-success' : 'badge-warning' ?>"><?= htmlspecialchars($h['tahap'], ENT_QUOTES, 'UTF-8') ?></span></td>
+                                    <td><?= htmlspecialchars($h['jenis_asesmen'], ENT_QUOTES, 'UTF-8') ?></td>
                                     <td><strong><?= number_format((float) $h['nilai'], 1) ?></strong> / 100</td>
                                     <td><?= date('d M Y', strtotime($h['tanggal'])) ?></td>
                                 </tr>
@@ -439,7 +444,7 @@ require_once __DIR__ . '/../components/header.php';
                         <?php endif; ?>
                     </small>
                     <form method="POST" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:0.75rem; align-items:end;">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
                         <input type="hidden" name="aksi" value="hasil">
                         <input type="hidden" name="tahap" value="<?= $targetTahap ?>">
                         <div class="form-group" style="margin:0;">
@@ -470,5 +475,26 @@ require_once __DIR__ . '/../components/header.php';
         <?php endif; ?>
     </div>
 </div>
+
+<?php if ($b['status'] === 'Menunggu Pembayaran'): ?>
+    <script>
+        (() => {
+            let lastSig = null;
+            document.addEventListener('peers:realtime', (ev) => {
+                const sig = ev.detail?.payments_sig;
+                if (typeof sig !== 'string') return;
+                if (lastSig === null) {
+                    lastSig = sig;
+                    return;
+                }
+                if (sig !== lastSig) {
+                    lastSig = sig;
+                    location.reload();
+                }
+            });
+        })();
+    </script>
+<?php endif; ?>
+
 <?php require_once __DIR__ . '/../components/confirm-modal.php'; ?>
 <?php require_once __DIR__ . '/../components/footer.php'; ?>

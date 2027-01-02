@@ -715,6 +715,7 @@
       history.pushState({}, "", link.href);
       initInstantTableFilters();
       initAdminClientFilters();
+      initClientPaginatedTables();
       refreshAllRelativeTimes();
     } catch (_) {
       window.location.href = link.href;
