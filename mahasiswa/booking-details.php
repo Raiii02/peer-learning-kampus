@@ -263,13 +263,13 @@ require_once __DIR__ . '/../components/header.php';
                             </form>
                         <?php endif; ?>
                     <?php else: ?>
-                        <form method="POST" style="display:inline;" onsubmit="return confirmAction({
-                            form: this,
-                            title: 'Bayar Sesi (Simulasi)?',
-                            subtitle: 'Mode lokal aktif. Status pembayaran akan langsung ditandai Lunas via QRIS simulasi.',
-                            confirmText: 'Ya, Bayar',
-                            cancelText: 'Batal'
-                        });">
+                        <form method="POST" data-no-ajax style="display:inline;" onsubmit="return confirmAction({
+                                form: this,
+                                title: 'Ganti Metode Pembayaran?',
+                                subtitle: 'Tagihan lama akan dibatalkan supaya kamu bisa memilih metode bayar baru di Midtrans.',
+                                confirmText: 'Ya, Ganti',
+                                cancelText: 'Kembali'
+                            });">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
                             <input type="hidden" name="aksi" value="bayar">
                             <input type="hidden" name="metode" value="QRIS">
