@@ -155,6 +155,7 @@ require_once __DIR__ . '/../components/header.php';
         <div class="card" style="overflow-x: auto;">
             <h3 style="margin-bottom:0.85rem;">Riwayat Pengajuan</h3>
             <?php if ($riwayat): ?>
+                <?php $adaCatatan = (bool) array_filter($riwayat, fn($x) => !empty($x['alasan_penolakan'])); ?>
                 <table class="table">
                     <thead>
                         <tr>
@@ -162,6 +163,9 @@ require_once __DIR__ . '/../components/header.php';
                             <th>Nilai</th>
                             <th>Tarif</th>
                             <th>Status</th>
+                            <?php if ($adaCatatan): ?>
+                                <th>Alasan</th>
+                            <?php endif; ?>
                         </tr>
                     </thead>
                     <tbody>
@@ -172,10 +176,12 @@ require_once __DIR__ . '/../components/header.php';
                                 <td><?= (float) $r['tarif_per_jam'] > 0 ? rupiah($r['tarif_per_jam']) . '/jam' : 'Gratis' ?></td>
                                 <td>
                                     <span class="badge <?= status_badge_class($r['status_verifikasi']) ?>"><?= htmlspecialchars($r['status_verifikasi'], ENT_QUOTES, 'UTF-8') ?></span>
-                                    <?php if (!empty($r['alasan_penolakan'])): ?>
-                                        <br><small class="text-muted"><?= htmlspecialchars($r['alasan_penolakan'], ENT_QUOTES, 'UTF-8') ?></small>
-                                    <?php endif; ?>
                                 </td>
+                                <?php if ($adaCatatan): ?>
+                                    <td class="text-muted">
+                                        <?= !empty($r['alasan_penolakan']) ? htmlspecialchars($r['alasan_penolakan'], ENT_QUOTES, 'UTF-8') : '-' ?>
+                                    </td>
+                                <?php endif; ?>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
