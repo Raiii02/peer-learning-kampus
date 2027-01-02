@@ -33,6 +33,10 @@
 
     function confirmAction(options) {
         options = options || {};
+        if (options.form && options.form.dataset.confirmApproved === '1') {
+            delete options.form.dataset.confirmApproved;
+            return true;
+        }
         const modal = document.getElementById('studyConfirmModal');
         if (!modal) return true;
 
@@ -98,8 +102,13 @@
                 const targetCallback = window.pendingConfirmCallback;
                 closeStudyConfirmModal();
 
-                if (targetForm && typeof targetForm.submit === 'function') {
-                    targetForm.submit();
+                if (targetForm) {
+                    targetForm.dataset.confirmApproved = '1';
+                    if (typeof targetForm.requestSubmit === 'function') {
+                        targetForm.requestSubmit();
+                    } else {
+                        targetForm.submit();
+                    }
                 } else if (typeof targetCallback === 'function') {
                     targetCallback();
                 }
