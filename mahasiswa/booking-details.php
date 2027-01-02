@@ -39,6 +39,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $conn->prepare("INSERT INTO Notifikasi (id_user, id_sesi, judul, pesan) VALUES (?, ?, 'Sesi dibatalkan', 'Peserta membatalkan sesi tutoring.')")->execute([$b['id_tutor'], $id]);
         $conn->commit();
         $_SESSION['flash']['success'] = 'Sesi berhasil dibatalkan.';
+    } elseif ($aksi === 'ganti_metode' && $b['status'] === 'Menunggu Pembayaran') {
+        $conn->prepare("UPDATE Pembayaran SET status = 'Dibatalkan', snap_token = NULL WHERE id_sesi = ? AND status = 'Menunggu' AND gateway = 'Midtrans'")
+            ->execute([$id]);
+        $_SESSION['flash']['success'] = 'Metode lama dibatalkan. Klik Bayar Sekarang untuk pilih metode baru.';
     } elseif ($aksi === 'bayar' && $b['status'] === 'Menunggu Pembayaran') {
         $metode  = $_POST['metode'] ?? 'QRIS';
         $jumlah  = (float) $b['tarif_saat_booking'];
@@ -245,6 +249,19 @@ require_once __DIR__ . '/../components/header.php';
                         <button type="button" id="btn-midtrans-pay" class="btn btn-success" data-sesi="<?= (int) $id ?>" data-csrf="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
                             💳 Bayar Sekarang (<?= rupiah($b['tarif_saat_booking']) ?>)
                         </button>
+                        <?php if ($pembayaran && $pembayaran['status'] === 'Menunggu' && ($pembayaran['gateway'] ?? '') === 'Midtrans'): ?>
+                            <form method="POST" style="display:inline;" onsubmit="return confirmAction({
+                                form: this,
+                                title: 'Ganti Metode Pembayaran?',
+                                subtitle: 'Tagihan lama akan dibatalkan supaya kamu bisa memilih metode bayar baru di Midtrans.',
+                                confirmText: 'Ya, Ganti',
+                                cancelText: 'Kembali'
+                            });">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="aksi" value="ganti_metode">
+                                <button type="submit" class="btn btn-outline">Ganti Metode</button>
+                            </form>
+                        <?php endif; ?>
                     <?php else: ?>
                         <form method="POST" style="display:inline;" onsubmit="return confirmAction({
                             form: this,
