@@ -250,7 +250,7 @@ require_once __DIR__ . '/../components/header.php';
                             💳 Bayar Sekarang (<?= rupiah($b['tarif_saat_booking']) ?>)
                         </button>
                         <?php if ($pembayaran && $pembayaran['status'] === 'Menunggu' && ($pembayaran['gateway'] ?? '') === 'Midtrans'): ?>
-                            <form method="POST" style="display:inline;" onsubmit="return confirmAction({
+                            <form method="POST" data-no-ajax style="display:inline;" onsubmit="return confirmAction({
                                 form: this,
                                 title: 'Ganti Metode Pembayaran?',
                                 subtitle: 'Tagihan lama akan dibatalkan supaya kamu bisa memilih metode bayar baru di Midtrans.',
@@ -264,12 +264,12 @@ require_once __DIR__ . '/../components/header.php';
                         <?php endif; ?>
                     <?php else: ?>
                         <form method="POST" data-no-ajax style="display:inline;" onsubmit="return confirmAction({
-                                form: this,
-                                title: 'Ganti Metode Pembayaran?',
-                                subtitle: 'Tagihan lama akan dibatalkan supaya kamu bisa memilih metode bayar baru di Midtrans.',
-                                confirmText: 'Ya, Ganti',
-                                cancelText: 'Kembali'
-                            });">
+                            form: this,
+                            title: 'Bayar Sesi (Simulasi)?',
+                            subtitle: 'Mode lokal aktif. Status pembayaran akan langsung ditandai Lunas via QRIS simulasi.',
+                            confirmText: 'Ya, Bayar',
+                            cancelText: 'Batal'
+                        });">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
                             <input type="hidden" name="aksi" value="bayar">
                             <input type="hidden" name="metode" value="QRIS">
@@ -282,7 +282,7 @@ require_once __DIR__ . '/../components/header.php';
                     $cancelSub   = json_encode('Sesi tutoring "' . $b['topik'] . '" akan dibatalkan dan slot jadwal akan dibuka kembali.', JSON_UNESCAPED_UNICODE);
                     $cancelAlert = json_encode('Tagihan pembayaran yang masih menunggu akan ikut dibatalkan.', JSON_UNESCAPED_UNICODE);
                 ?>
-                    <form method="POST" style="display:inline;" onsubmit='return confirmAction({
+                    <form method="POST" data-no-ajax style="display:inline;" onsubmit='return confirmAction({
                         form: this,
                         title: "Batalkan Sesi?",
                         subtitle: <?= htmlspecialchars($cancelSub, ENT_QUOTES, 'UTF-8') ?>,
@@ -306,6 +306,8 @@ require_once __DIR__ . '/../components/header.php';
                         const btn = document.getElementById('btn-midtrans-pay');
                         const msgBox = document.getElementById('midtrans-msg');
                         if (!btn) return;
+
+                        const reloadUrl = 'booking-details.php?id=<?= (int) $id ?>';
 
                         function showMsg(text, type) {
                             msgBox.style.display = 'block';
@@ -350,13 +352,11 @@ require_once __DIR__ . '/../components/header.php';
                                 window.snap.pay(data.snap_token, {
                                     onSuccess: () => {
                                         showMsg('Pembayaran berhasil! Memuat ulang status...', 'success');
-                                        setTimeout(() => location.replace('booking-details.php?id=<?= (int) $id ?>'), 1200);
+                                        setTimeout(() => location.replace(reloadUrl), 1000);
                                     },
                                     onPending: () => {
-                                        window.__snapOpen = false;
-                                        showMsg('Menunggu pembayaran diselesaikan.', 'info');
-                                        btn.disabled = false;
-                                        btn.textContent = oldText;
+                                        showMsg('Menunggu pembayaran diselesaikan. Memperbarui halaman...', 'info');
+                                        setTimeout(() => location.replace(reloadUrl), 400);
                                     },
                                     onError: () => {
                                         window.__snapOpen = false;
@@ -365,9 +365,7 @@ require_once __DIR__ . '/../components/header.php';
                                         btn.textContent = oldText;
                                     },
                                     onClose: () => {
-                                        window.__snapOpen = false;
-                                        btn.disabled = false;
-                                        btn.textContent = oldText;
+                                        location.replace(reloadUrl);
                                     }
                                 });
                             } catch (_) {
