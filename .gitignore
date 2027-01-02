@@ -1,7 +1,30 @@
-*.zip
+# Environment & credential lokal
 .env
+.env.*
+config/config.local.php
+
+# File upload user (tetap izinkan .htaccess & .gitkeep)
+uploads/khs/*
+!uploads/khs/.htaccess
+!uploads/khs/.gitkeep
+
 uploads/avatars/*
 !uploads/avatars/.htaccess
-uploads/bukti_nilai/*
+!uploads/avatars/.gitkeep
+
 uploads/materi/*
-notes.text
+!uploads/materi/.htaccess
+!uploads/materi/.gitkeep
+
+# File sampah, backup & editor
+*.zip
+*.diff
+*.patch
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Dependency (kalau nanti pakai Composer)
+vendor/

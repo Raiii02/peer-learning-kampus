@@ -3,11 +3,7 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../config/session.php';
 require_once __DIR__ . '/../components/empty-state.php';
 
-check_session_timeout();
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'mahasiswa') {
-    header('Location: ../index.php');
-    exit;
-}
+require_role('mahasiswa');
 date_default_timezone_set('Asia/Jakarta');
 
 $uid = (int) $_SESSION['user_id'];

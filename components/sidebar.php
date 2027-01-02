@@ -14,7 +14,7 @@ $st = $conn->prepare("SELECT COUNT(*) FROM Notifikasi WHERE id_user = ? AND suda
 $st->execute([$uid]);
 $unread = (int) $st->get_result()->fetch_row()[0];
 
-$st = $conn->prepare("SELECT COUNT(*) FROM Sesi_Tutoring s JOIN Jadwal_Tutor j ON j.id_jadwal = s.id_jadwal JOIN Tutor_Mata_Kuliah t ON t.id_tutor_mk = j.id_tutor_mk WHERE t.id_user = ? AND s.status IN ('Menunggu','Dibayar','Menunggu Pembayaran')");
+$st = $conn->prepare("SELECT COUNT(*) FROM Sesi_Tutoring s JOIN Jadwal_Tutor j ON j.id_jadwal = s.id_jadwal JOIN Tutor_Mata_Kuliah t ON t.id_tutor_mk = j.id_tutor_mk WHERE t.id_user = ? AND s.status IN ('Menunggu','Dibayar','Menunggu Pembayaran') AND TIMESTAMP(j.tanggal, j.jam_mulai) >= NOW()");
 $st->execute([$uid]);
 $incoming = (int) $st->get_result()->fetch_row()[0];
 
@@ -55,11 +55,11 @@ $menu['Akun'] = [
             <?php foreach ($items as [$dir, $file, $ikon, $label, $badgeCount, $rtKey]): ?>
                 <li class="sidebar-item <?= $folder === $dir && $current === $file ? 'active' : '' ?>">
                     <a href="<?= $base ?>/<?= $dir ?>/<?= $file ?>" style="display:flex; justify-content:space-between; align-items:center;">
-                        <span><span class="icon"><?= $ikon ?></span> <?= $label ?></span>
+                        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><span class="icon"><?= $ikon ?></span> <?= $label ?></span>
                         <?php if ($rtKey !== ''): ?>
                             <span class="badge badge-danger"
                                 data-realtime="<?= $rtKey ?>"
-                                style="display: <?= $badgeCount > 0 ? 'inline-flex' : 'none' ?>;">
+                                style="flex-shrink:0; display: <?= $badgeCount > 0 ? 'inline-flex' : 'none' ?>;">
                                 <?= $badgeCount ?>
                             </span>
                         <?php endif; ?>

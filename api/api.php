@@ -94,7 +94,7 @@ try {
             SELECT COUNT(*) FROM Sesi_Tutoring s
             JOIN Jadwal_Tutor j ON j.id_jadwal = s.id_jadwal
             JOIN Tutor_Mata_Kuliah t ON t.id_tutor_mk = j.id_tutor_mk
-            WHERE t.id_user = $userId AND s.status IN ('Menunggu','Menunggu Pembayaran','Dibayar')
+            WHERE t.id_user = $userId AND s.status IN ('Menunggu','Menunggu Pembayaran','Dibayar') AND TIMESTAMP(j.tanggal, j.jam_mulai) >= NOW()
         ")->fetch_row()[0];
 
         $data['tutoring'] = [

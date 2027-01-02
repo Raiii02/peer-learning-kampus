@@ -2,15 +2,7 @@
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../config/session.php';
 
-check_session_timeout();
-
-if (
-    !isset($_SESSION['user_id']) ||
-    ($_SESSION['role'] ?? '') !== 'admin'
-) {
-    header('Location: ../index.php');
-    exit;
-}
+require_role('admin');
 
 $s = $conn->prepare("SELECT bukti_nilai FROM Tutor_Mata_Kuliah WHERE id_tutor_mk = ?");
 $s->execute([(int) ($_GET['id'] ?? 0)]);

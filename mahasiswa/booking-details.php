@@ -471,24 +471,7 @@ require_once __DIR__ . '/../components/header.php';
 </div>
 
 <?php if ($b['status'] === 'Menunggu Pembayaran'): ?>
-    <script>
-        (() => {
-            let lastSig = null;
-            document.addEventListener('peers:realtime', (ev) => {
-                if (window.__snapOpen) return;
-                const sig = ev.detail?.payments_sig;
-                if (typeof sig !== 'string') return;
-                if (lastSig === null) {
-                    lastSig = sig;
-                    return;
-                }
-                if (sig !== lastSig) {
-                    lastSig = sig;
-                    location.reload();
-                }
-            });
-        })();
-    </script>
+    <script src="<?= peers_base_url(); ?>/assets/js/pages/booking-details-rt.js?v=<?= function_exists('peers_asset_ver') ? peers_asset_ver('assets/js/pages/booking-details-rt.js') : 1; ?>"></script>
 <?php endif; ?>
 
 <?php require_once __DIR__ . '/../components/confirm-modal.php'; ?>

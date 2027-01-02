@@ -130,19 +130,6 @@ require_once __DIR__ . '/../components/header.php';
     </div>
 </div>
 
-<script>
-    function togglePw(id, btn) {
-        var inp = document.getElementById(id);
-        var icon = btn.querySelector('i');
-        if (!inp) return;
-        if (inp.type === 'password') {
-            inp.type = 'text';
-            if (icon) icon.className = 'bi bi-eye-slash';
-        } else {
-            inp.type = 'password';
-            if (icon) icon.className = 'bi bi-eye';
-        }
-    }
-</script>
+<script src="<?= peers_base_url(); ?>/assets/js/pages/mahasiswa-settings.js?v=<?= function_exists('peers_asset_ver') ? peers_asset_ver('assets/js/pages/mahasiswa-settings.js') : 1; ?>"></script>
 <?php require_once __DIR__ . '/../components/confirm-modal.php'; ?>
 <?php require_once __DIR__ . '/../components/footer.php'; ?>

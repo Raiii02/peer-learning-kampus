@@ -3,7 +3,7 @@ date_default_timezone_set('Asia/Jakarta');
 
 $host = getenv('MYSQLHOST')     ?: 'shuttle.proxy.rlwy.net';
 $user = getenv('MYSQLUSER')     ?: 'root';
-$pass = getenv('MYSQLPASSWORD') ?: '';
+$pass = getenv('MYSQLPASSWORD') ?: 'qsAVunEHoemhwlRureHezVeNXwlMrOph';
 $db   = getenv('MYSQLDATABASE') ?: 'peer_learning';
 $port = (int) (getenv('MYSQLPORT') ?: 29749);
 

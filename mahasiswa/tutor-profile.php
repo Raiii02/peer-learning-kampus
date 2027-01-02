@@ -3,12 +3,7 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../config/session.php';
 require_once __DIR__ . '/../components/empty-state.php';
 
-check_session_timeout();
-
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'mahasiswa') {
-    header('Location: ../index.php');
-    exit;
-}
+require_role('mahasiswa');
 
 $uid     = (int) $_SESSION['user_id'];
 $idTutor = (int) ($_GET['id'] ?? 0);
@@ -278,39 +273,7 @@ require_once __DIR__ . '/../components/header.php';
 </div>
 
 <?php if ($ulasanList): ?>
-    <script>
-        (() => {
-            const items = Array.from(document.querySelectorAll('#tp-ulasan-list .tp-ulasan-item'));
-            const pager = document.getElementById('tp-ulasan-pager');
-            const PER_PAGE = 5;
-            let page = 1;
-
-            function render() {
-                const totalPages = Math.max(1, Math.ceil(items.length / PER_PAGE));
-                if (page > totalPages) page = totalPages;
-                const start = (page - 1) * PER_PAGE;
-                items.forEach((el, i) => {
-                    el.style.display = (i >= start && i < start + PER_PAGE) ? '' : 'none';
-                });
-                pager.innerHTML = '';
-                if (totalPages > 1) {
-                    for (let i = 1; i <= totalPages; i++) {
-                        const btn = document.createElement('button');
-                        btn.type = 'button';
-                        btn.textContent = String(i);
-                        btn.className = 'btn btn-sm ' + (i === page ? 'btn-primary' : 'btn-outline');
-                        btn.addEventListener('click', () => {
-                            page = i;
-                            render();
-                        });
-                        pager.appendChild(btn);
-                    }
-                }
-            }
-
-            render();
-        })();
-    </script>
+    <script src="<?= peers_base_url(); ?>/assets/js/pages/mahasiswa-tutor-profile.js?v=<?= function_exists('peers_asset_ver') ? peers_asset_ver('assets/js/pages/mahasiswa-tutor-profile.js') : 1; ?>"></script>
 <?php endif; ?>
 
 <?php require_once __DIR__ . '/../components/footer.php'; ?>

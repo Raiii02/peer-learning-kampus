@@ -68,98 +68,8 @@ $cpLabel = '0812-3456-7890';
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
   <!-- AOS -->
   <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-  <link href="assets/landing/style.css" rel="stylesheet">
+  <link href="assets/landing/style.css?v=<?= is_file(__DIR__ . '/assets/landing/style.css') ? filemtime(__DIR__ . '/assets/landing/style.css') : 1; ?>" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
-  <style>
-    html {
-      overflow-y: scroll;
-    }
-
-    /* Kurangi gap kanan-kiri berlebih di monitor lebar */
-    @media (min-width: 1200px) {
-      .container {
-        max-width: 92% !important;
-        width: 1480px;
-      }
-    }
-
-    /* Card fixed lebar 540px, Register pakai 2 kolom jadi tingginya setara Login! */
-    .auth-card-fixed {
-      width: 100%;
-      max-width: 540px;
-      margin-left: auto;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .auth-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      background: #f1f5f9;
-      padding: 4px;
-      border-radius: 999px;
-      margin-bottom: 1.25rem;
-      flex-shrink: 0;
-    }
-
-    .auth-tab-btn {
-      border: none;
-      background: transparent;
-      padding: 9px 14px;
-      border-radius: 999px;
-      font-family: var(--font-display);
-      font-weight: 600;
-      font-size: 0.9rem;
-      color: #5b6b7c;
-      cursor: pointer;
-      transition: all 0.22s ease;
-    }
-
-    .auth-tab-btn.active {
-      background: linear-gradient(135deg, var(--clr-primary), var(--clr-primary-dark));
-      color: #fff;
-      box-shadow: 0 6px 14px -4px rgba(22, 163, 74, 0.45);
-    }
-
-    /* Stack grid: tinggi kedua panel selalu sama persis -> bagian bawah (#about) 0px geser! */
-    .auth-panels-stack {
-      display: grid;
-      align-items: center;
-    }
-
-    .auth-panel {
-      grid-area: 1 / 1;
-      opacity: 1;
-      visibility: visible;
-      transition: opacity 0.2s ease;
-    }
-
-    .auth-panel.is-hidden {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-
-    .auth-switch-link {
-      background: none;
-      border: none;
-      padding: 0;
-      color: var(--clr-primary-dark);
-      font-weight: 700;
-      cursor: pointer;
-      text-decoration: underline;
-    }
-
-    .hero {
-      padding: 112px 0 40px !important;
-    }
-
-    @media (max-width: 991.98px) {
-      .auth-card-fixed {
-        margin: 0 auto;
-      }
-    }
-  </style>
 </head>
 
 <body>
@@ -456,29 +366,7 @@ $cpLabel = '0812-3456-7890';
   <script src="assets/landing/bootstrap.bundle.min.js"></script>
   <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
   <script src="assets/landing/script.js"></script>
-  <script>
-    function showAuthPanel(panel) {
-      var login = document.getElementById('loginPanel');
-      var reg = document.getElementById('registerPanel');
-      var tabLogin = document.getElementById('tabLogin');
-      var tabRegister = document.getElementById('tabRegister');
-
-      if (panel === 'register') {
-        login.classList.add('is-hidden');
-        reg.classList.remove('is-hidden');
-        tabLogin.classList.remove('active');
-        tabRegister.classList.add('active');
-      } else {
-        reg.classList.add('is-hidden');
-        login.classList.remove('is-hidden');
-        tabRegister.classList.remove('active');
-        tabLogin.classList.add('active');
-      }
-    }
-    if (window.location.hash === '#register') {
-      showAuthPanel('register');
-    }
-  </script>
+  <script src="assets/landing/auth-tabs.js?v=<?= is_file(__DIR__ . '/assets/landing/auth-tabs.js') ? filemtime(__DIR__ . '/assets/landing/auth-tabs.js') : 1; ?>"></script>
 
 </body>
 
