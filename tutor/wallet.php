@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../components/empty-state.php';
 require_role('mahasiswa');
 
 $uid   = (int) $_SESSION['user_id'];
@@ -74,6 +75,7 @@ $st->execute([$uid]);
 $penarikan = $st->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $pageTitle = 'Saldo & Penarikan - Tutor PEERS';
+$navTitle  = 'Saldo & Penarikan';
 require_once __DIR__ . '/../components/header.php';
 ?>
 <div class="dashboard-layout">
@@ -89,12 +91,18 @@ require_once __DIR__ . '/../components/header.php';
 
         <div class="card" style="margin-bottom:1.5rem;">
             <h3>Ajukan Penarikan Saldo</h3>
-            <form method="POST" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:0.75rem; align-items:end; margin-top:0.75rem;">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token) ?>">
+            <form method="POST" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:0.75rem; align-items:end; margin-top:0.75rem;" onsubmit="return confirmAction({
+                form: this,
+                title: 'Kirim Pengajuan Penarikan?',
+                subtitle: 'Pastikan nominal, bank/e-wallet, nomor rekening, dan atas nama sudah benar.',
+                confirmText: 'Ya, Ajukan',
+                cancelText: 'Batal'
+            });">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="aksi" value="tarik">
                 <div class="form-group" style="margin:0;">
                     <label>Jumlah (min. 10.000)</label>
-                    <input type="number" name="jumlah" min="10000" max="<?= max(10000, $saldo) ?>" step="1000" class="form-control" required>
+                    <input type="number" name="jumlah" min="10000" max="<?= max(10000, $saldo) ?>" step="1" class="form-control" required>
                 </div>
                 <div class="form-group" style="margin:0;">
                     <label>Nama Bank / E-Wallet</label>
@@ -113,7 +121,7 @@ require_once __DIR__ . '/../components/header.php';
         </div>
 
         <div class="card" style="margin-bottom:1.5rem; overflow-x:auto;">
-            <h3>Riwayat Penarikan</h3>
+            <h3 style="margin-bottom:0.85rem;">Riwayat Penarikan</h3>
             <?php if ($penarikan): ?>
                 <table class="table">
                     <thead>
@@ -127,26 +135,34 @@ require_once __DIR__ . '/../components/header.php';
                     </thead>
                     <tbody>
                         <?php foreach ($penarikan as $p): ?>
+                            <?php
+                            $pStatusLabel = ($p['status'] === 'Selesai') ? 'Berhasil' : $p['status'];
+                            $pStatusClass = ($p['status'] === 'Selesai') ? 'badge-success' : status_badge_class($p['status']);
+                            ?>
                             <tr>
                                 <td><?= date('d M Y H:i', strtotime($p['waktu_ajuan'])) ?></td>
                                 <td><strong><?= rupiah($p['jumlah']) ?></strong></td>
-                                <td><?= htmlspecialchars($p['nama_bank']) ?> — <?= htmlspecialchars($p['nomor_rekening']) ?> (<?= htmlspecialchars($p['atas_nama']) ?>)</td>
-                                <td><span class="badge <?= status_badge_class($p['status']) ?>"><?= htmlspecialchars($p['status']) ?></span></td>
-                                <td><?= htmlspecialchars($p['referensi_transfer'] ?: ($p['alasan_penolakan'] ?: '-')) ?></td>
+                                <td><?= htmlspecialchars($p['nama_bank'], ENT_QUOTES, 'UTF-8') ?> — <?= htmlspecialchars($p['nomor_rekening'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($p['atas_nama'], ENT_QUOTES, 'UTF-8') ?>)</td>
+                                <td><span class="badge <?= $pStatusClass ?>"><?= htmlspecialchars($pStatusLabel, ENT_QUOTES, 'UTF-8') ?></span></td>
+                                <td><?= htmlspecialchars($p['referensi_transfer'] ?: ($p['alasan_penolakan'] ?: '-'), ENT_QUOTES, 'UTF-8') ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
             <?php else: ?>
-                <div style="text-align:center; padding:2rem 1rem;">
-                    <div style="font-size:2.2rem; margin-bottom:0.4rem;">🏦</div>
-                    <p class="text-muted" style="margin:0;">Belum ada pengajuan penarikan saldo.</p>
-                </div>
+                <?php
+                render_empty_state([
+                    'icon'        => '🏦',
+                    'title'       => 'Belum Ada Penarikan',
+                    'description' => 'Belum ada pengajuan penarikan saldo.',
+                    'compact'     => true,
+                ]);
+                ?>
             <?php endif; ?>
         </div>
 
         <div class="card" style="overflow-x:auto;">
-            <h3>Mutasi Saldo</h3>
+            <h3 style="margin-bottom:0.85rem;">Mutasi Saldo</h3>
             <?php if ($mutasi): ?>
                 <table class="table">
                     <thead>
@@ -159,18 +175,22 @@ require_once __DIR__ . '/../components/header.php';
                     </thead>
                     <tbody>
                         <?php foreach ($mutasi as $m): ?>
+                            <?php
+                            if ($m['jenis'] === 'Pengembalian Penarikan') {
+                                $mLabel = 'Dikembalikan';
+                                $mClass = 'badge-success';
+                            } elseif (!empty($m['status_penarikan'])) {
+                                $mLabel = ($m['status_penarikan'] === 'Selesai') ? 'Berhasil' : $m['status_penarikan'];
+                                $mClass = ($m['status_penarikan'] === 'Selesai') ? 'badge-success' : status_badge_class($m['status_penarikan']);
+                            } else {
+                                $mLabel = 'Berhasil';
+                                $mClass = 'badge-success';
+                            }
+                            ?>
                             <tr>
                                 <td><?= date('d M Y H:i', strtotime($m['waktu'])) ?></td>
-                                <td><?= htmlspecialchars($m['jenis']) ?></td>
-                                <td>
-                                    <?php if ($m['jenis'] === 'Pengembalian Penarikan'): ?>
-                                        <span class="badge badge-success">Dikembalikan</span>
-                                    <?php elseif (!empty($m['status_penarikan'])): ?>
-                                        <span class="badge <?= status_badge_class($m['status_penarikan']) ?>"><?= htmlspecialchars($m['status_penarikan']) ?></span>
-                                    <?php else: ?>
-                                        <span class="badge badge-success">Berhasil</span>
-                                    <?php endif; ?>
-                                </td>
+                                <td><?= htmlspecialchars($m['jenis'], ENT_QUOTES, 'UTF-8') ?></td>
+                                <td><span class="badge <?= $mClass ?>"><?= htmlspecialchars($mLabel, ENT_QUOTES, 'UTF-8') ?></span></td>
                                 <td style="font-weight:700; color:<?= $m['jumlah'] >= 0 ? '#16a34a' : '#dc2626' ?>;">
                                     <?= $m['jumlah'] >= 0 ? '+' : '' ?><?= rupiah($m['jumlah']) ?>
                                 </td>
@@ -179,45 +199,19 @@ require_once __DIR__ . '/../components/header.php';
                     </tbody>
                 </table>
             <?php else: ?>
-                <div style="text-align:center; padding:2rem 1rem;">
-                    <div style="font-size:2.2rem; margin-bottom:0.4rem;">📒</div>
-                    <p class="text-muted" style="margin:0;">Belum ada mutasi saldo.</p>
-                </div>
+                <?php
+                render_empty_state([
+                    'icon'        => '📒',
+                    'title'       => 'Belum Ada Mutasi',
+                    'description' => 'Belum ada riwayat mutasi saldo.',
+                    'compact'     => true,
+                ]);
+                ?>
             <?php endif; ?>
         </div>
     </div>
 </div>
 
-<script>
-    (() => {
-        let lastSig = null;
-        document.addEventListener("peers:realtime", async (e) => {
-            const sig = e.detail?.withdrawals_sig;
-            if (typeof sig !== "string") return;
-            if (lastSig === null) {
-                lastSig = sig;
-                return;
-            }
-            if (sig === lastSig) return;
-            lastSig = sig;
-
-            // Jangan timpa saat tutor sedang ngetik di form tarik saldo
-            const active = document.activeElement;
-            if (active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)) return;
-
-            try {
-                const res = await fetch(window.location.href, {
-                    credentials: "same-origin",
-                    cache: "no-store"
-                });
-                const doc = new DOMParser().parseFromString(await res.text(), "text/html");
-                const newMain = doc.querySelector(".dashboard-main");
-                const curMain = document.querySelector(".dashboard-main");
-                if (newMain && curMain) curMain.innerHTML = newMain.innerHTML;
-            } catch (_) {}
-        });
-    })();
-</script>
 <script>
     (() => {
         let lastSig = null;
@@ -252,6 +246,8 @@ require_once __DIR__ . '/../components/header.php';
                 if (newMain && curMain) {
                     curMain.innerHTML = newMain.innerHTML;
                     lastSig = key;
+                    if (typeof initAdminClientFilters === "function") initAdminClientFilters();
+                    if (typeof initClientPaginatedTables === "function") initClientPaginatedTables();
                 }
             } catch (_) {} finally {
                 refreshing = false;
@@ -260,4 +256,5 @@ require_once __DIR__ . '/../components/header.php';
     })();
 </script>
 
+<?php require_once __DIR__ . '/../components/confirm-modal.php'; ?>
 <?php require_once __DIR__ . '/../components/footer.php'; ?>

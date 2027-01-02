@@ -251,7 +251,6 @@ require_once __DIR__ . '/../components/header.php';
                     <button type="button" class="btn btn-sm btn-primary ts-pill" data-filter="all">Semua (<?= count($groups) ?>)</button>
                     <button type="button" class="btn btn-sm btn-outline ts-pill" data-filter="aktif">Aktif</button>
                     <button type="button" class="btn btn-sm btn-outline ts-pill" data-filter="selesai">Selesai</button>
-                    <span id="tsCount" class="text-muted" style="font-size:0.85rem; margin-left:0.35rem;"></span>
                 </div>
                 <input type="text" id="tsSearch" class="form-control ts-search" placeholder="Cari mata kuliah, peserta, topik...">
             </div>
@@ -286,7 +285,7 @@ require_once __DIR__ . '/../components/header.php';
                                     <?php if ($hasAktif): ?>
                                         <span class="badge badge-success">Aktif (<?= (int) $g['aktif_count'] ?>)</span>
                                     <?php else: ?>
-                                        <span class="badge badge-secondary">Selesai</span>
+                                        <span class="badge <?= status_badge_class('Selesai') ?>">Selesai</span>
                                     <?php endif; ?>
                                     <span class="badge badge-outline"><?= (int) $totalPeserta ?> Peserta</span>
                                     <span class="badge badge-outline"><?= htmlspecialchars($g['metode'], ENT_QUOTES, 'UTF-8') ?></span>

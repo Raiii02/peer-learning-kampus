@@ -9,9 +9,16 @@ $token = csrf_token();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
-    $aksi = $_POST['aksi'] ?? '';
+    $aksi   = $_POST['aksi'] ?? '';
+    $isAjax = (($_POST['ajax'] ?? '') === '1');
+
     if ($aksi === 'read' && isset($_POST['id'])) {
         markNotificationAsRead((int) $_POST['id'], $uid);
+        if ($isAjax) {
+            header('Content-Type: application/json; charset=UTF-8');
+            echo json_encode(['ok' => true]);
+            exit;
+        }
     } elseif ($aksi === 'read_all') {
         markAllNotificationsAsRead($uid);
         $_SESSION['flash']['success'] = 'Semua notifikasi ditandai dibaca.';
@@ -31,6 +38,45 @@ $notifData   = getUserNotifications($uid, 1, 100);
 $notifItems  = $notifData['items'] ?? [];
 $notifUnread = count(array_filter($notifItems, fn($n) => empty($n['sudah_dibaca'])));
 
+// Resolve tujuan link sesi berdasarkan peran user (peserta vs tutor)
+$sesiLinkMap = [];
+$sesiIds = array_values(array_unique(array_filter(array_map(fn($n) => (int) ($n['id_sesi'] ?? 0), $notifItems))));
+if ($sesiIds) {
+    $ph = implode(',', array_fill(0, count($sesiIds), '?'));
+    $stS = $conn->prepare("
+        SELECT s.id_sesi, s.id_peserta, s.status, t.id_user AS id_tutor
+        FROM Sesi_Tutoring s
+        JOIN Jadwal_Tutor j ON j.id_jadwal = s.id_jadwal
+        JOIN Tutor_Mata_Kuliah t ON t.id_tutor_mk = j.id_tutor_mk
+        WHERE s.id_sesi IN ($ph)
+    ");
+    $stS->execute($sesiIds);
+    foreach ($stS->get_result()->fetch_all(MYSQLI_ASSOC) as $sr) {
+        $sid = (int) $sr['id_sesi'];
+        if ((int) $sr['id_peserta'] === $uid) {
+            $sesiLinkMap[$sid] = [
+                'url'   => 'booking-details.php?id=' . $sid,
+                'label' => 'Lihat Sesi',
+                'short' => 'Sesi',
+            ];
+        } elseif ((int) $sr['id_tutor'] === $uid) {
+            if (in_array($sr['status'], ['Menunggu', 'Menunggu Pembayaran', 'Dibayar'], true)) {
+                $sesiLinkMap[$sid] = [
+                    'url'   => '../tutor/requests.php',
+                    'label' => 'Permintaan Masuk',
+                    'short' => 'Permintaan',
+                ];
+            } else {
+                $sesiLinkMap[$sid] = [
+                    'url'   => '../tutor/sessions.php',
+                    'label' => 'Jadwal Mengajar',
+                    'short' => 'Jadwal',
+                ];
+            }
+        }
+    }
+}
+
 $pageTitle = 'Notifikasi - PEERS';
 $navTitle  = 'Notifikasi';
 require_once __DIR__ . '/../components/header.php';
@@ -46,7 +92,7 @@ require_once __DIR__ . '/../components/header.php';
             <?php if ($notifItems): ?>
                 <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                     <?php if ($notifUnread > 0): ?>
-                        <form method="POST">
+                        <form method="POST" id="notif-read-all-form">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
                             <input type="hidden" name="aksi" value="read_all">
                             <button type="submit" class="btn btn-outline btn-sm"><i class="bi bi-check2-all"></i> Tandai Semua Dibaca</button>
@@ -71,8 +117,8 @@ require_once __DIR__ . '/../components/header.php';
         <?php if ($notifItems): ?>
             <div class="card" style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:1rem;">
                 <div class="admin-filter-pills" id="notif-filter-pills">
-                    <button type="button" class="btn btn-sm btn-primary" data-notif-filter="all">Semua (<?= count($notifItems) ?>)</button>
-                    <button type="button" class="btn btn-sm btn-outline" data-notif-filter="unread">Belum Dibaca (<?= $notifUnread ?>)</button>
+                    <button type="button" class="btn btn-sm btn-primary" data-notif-filter="all">Semua (<span id="notif-total-num"><?= count($notifItems) ?></span>)</button>
+                    <button type="button" class="btn btn-sm btn-outline" data-notif-filter="unread">Belum Dibaca (<span id="notif-unread-num"><?= $notifUnread ?></span>)</button>
                 </div>
                 <input id="notif-search" type="search" class="form-control" placeholder="Cari judul atau pesan..." style="width:240px; max-width:100%;">
             </div>
@@ -89,21 +135,24 @@ require_once __DIR__ . '/../components/header.php';
                         $isUnread = empty($n['sudah_dibaca']);
                         $ts       = (int) strtotime($n['created_at']);
                         $waktuFmt = date('d M Y, H:i', $ts) . ' WIB';
+                        $sid      = !empty($n['id_sesi']) ? (int) $n['id_sesi'] : 0;
+                        $linkInfo = ($sid > 0 && isset($sesiLinkMap[$sid])) ? $sesiLinkMap[$sid] : null;
                         $detail   = [
                             'id'     => (int) $n['id_notifikasi'],
                             'judul'  => $n['judul'],
                             'pesan'  => $n['pesan'],
                             'waktu'  => $waktuFmt,
                             'unread' => $isUnread,
-                            'sesi'   => !empty($n['id_sesi']) ? (int) $n['id_sesi'] : 0,
+                            'url'    => $linkInfo['url'] ?? '',
+                            'label'  => $linkInfo['label'] ?? 'Lihat Sesi',
                         ];
                     ?>
-                        <div class="notif-row <?= $isUnread ? 'is-unread' : '' ?>" data-unread="<?= $isUnread ? '1' : '0' ?>">
+                        <div class="notif-row <?= $isUnread ? 'is-unread' : '' ?>" data-unread="<?= $isUnread ? '1' : '0' ?>" data-id="<?= (int) $n['id_notifikasi'] ?>">
                             <div class="notif-row-main js-open-notif" data-notif="<?= htmlspecialchars(json_encode($detail, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>">
                                 <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
                                     <strong class="notif-row-title"><?= htmlspecialchars($n['judul'], ENT_QUOTES, 'UTF-8') ?></strong>
                                     <?php if ($isUnread): ?>
-                                        <span class="badge badge-success">Baru</span>
+                                        <span class="badge badge-success js-unread-badge">Baru</span>
                                     <?php endif; ?>
                                 </div>
                                 <p style="margin:0.3rem 0; color:#334155; font-size:0.92rem;"><?= htmlspecialchars($n['pesan'], ENT_QUOTES, 'UTF-8') ?></p>
@@ -112,11 +161,11 @@ require_once __DIR__ . '/../components/header.php';
                                 </small>
                             </div>
                             <div style="display:flex; gap:0.4rem; flex-shrink:0; flex-wrap:wrap;">
-                                <?php if (!empty($n['id_sesi'])): ?>
-                                    <a href="booking-details.php?id=<?= (int) $n['id_sesi'] ?>" class="btn btn-outline btn-sm">Sesi</a>
+                                <?php if ($linkInfo): ?>
+                                    <a href="<?= htmlspecialchars($linkInfo['url'], ENT_QUOTES, 'UTF-8') ?>" class="btn btn-outline btn-sm"><?= htmlspecialchars($linkInfo['short'], ENT_QUOTES, 'UTF-8') ?></a>
                                 <?php endif; ?>
                                 <?php if ($isUnread): ?>
-                                    <form method="POST">
+                                    <form method="POST" class="js-read-form">
                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="aksi" value="read">
                                         <input type="hidden" name="id" value="<?= (int) $n['id_notifikasi'] ?>">
@@ -190,6 +239,7 @@ require_once __DIR__ . '/../components/header.php';
 <?php if ($notifItems): ?>
     <script>
         (() => {
+            const csrf = <?= json_encode($token) ?>;
             const rows = Array.from(document.querySelectorAll('#notif-list .notif-row'));
             const pills = Array.from(document.querySelectorAll('[data-notif-filter]'));
             const search = document.getElementById('notif-search');
@@ -198,10 +248,56 @@ require_once __DIR__ . '/../components/header.php';
             const pager = document.getElementById('notif-pager');
             const modal = document.getElementById('notifDetailModal');
             const closeBtn = document.getElementById('nd-close');
+            const sesiLink = document.getElementById('nd-sesi-link');
+            const unreadNumEl = document.getElementById('notif-unread-num');
+            const readAllForm = document.getElementById('notif-read-all-form');
             const PER_PAGE = 10;
 
             let filter = 'all';
             let page = 1;
+
+            function closeDetail() {
+                if (modal) modal.classList.remove('is-open');
+            }
+
+            function markRowReadUI(row, trigger, detail) {
+                if (!row || row.dataset.unread !== '1') return;
+                row.dataset.unread = '0';
+                row.classList.remove('is-unread');
+
+                const badge = row.querySelector('.js-unread-badge');
+                if (badge) badge.remove();
+
+                const readForm = row.querySelector('.js-read-form');
+                if (readForm) readForm.remove();
+
+                if (detail) {
+                    detail.unread = false;
+                    if (trigger) trigger.dataset.notif = JSON.stringify(detail);
+                }
+
+                const unreadLeft = rows.filter(r => r.dataset.unread === '1').length;
+                if (unreadNumEl) unreadNumEl.textContent = String(unreadLeft);
+                if (unreadLeft === 0 && readAllForm) readAllForm.remove();
+
+                if (filter === 'unread') render();
+            }
+
+            function sendMarkRead(id) {
+                const body = new URLSearchParams();
+                body.set('csrf_token', csrf);
+                body.set('aksi', 'read');
+                body.set('id', String(id));
+                body.set('ajax', '1');
+                fetch('notifications.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+                    },
+                    body: body.toString(),
+                    credentials: 'same-origin',
+                }).catch(() => {});
+            }
 
             function render() {
                 const q = search ? search.value.trim().toLowerCase() : '';
@@ -268,33 +364,39 @@ require_once __DIR__ . '/../components/header.php';
                 });
             }
 
-            function closeDetail() {
-                if (modal) modal.classList.remove('is-open');
-            }
-
             document.addEventListener('click', (e) => {
                 const trigger = e.target.closest('.js-open-notif');
                 if (!trigger || !modal) return;
                 try {
                     const d = JSON.parse(trigger.dataset.notif || '{}');
+                    const row = trigger.closest('.notif-row');
+
                     document.getElementById('nd-title').textContent = d.judul || 'Detail Notifikasi';
                     document.getElementById('nd-pesan').textContent = d.pesan || '';
                     document.getElementById('nd-time').textContent = d.waktu || '';
                     document.getElementById('nd-badge').hidden = !d.unread;
 
-                    const sesiLink = document.getElementById('nd-sesi-link');
-                    if (d.sesi > 0) {
-                        sesiLink.href = 'booking-details.php?id=' + d.sesi;
-                        sesiLink.hidden = false;
-                    } else {
-                        sesiLink.hidden = true;
+                    if (sesiLink) {
+                        if (d.url) {
+                            sesiLink.href = d.url;
+                            sesiLink.textContent = d.label || 'Lihat Sesi';
+                            sesiLink.hidden = false;
+                        } else {
+                            sesiLink.hidden = true;
+                        }
                     }
 
                     modal.classList.add('is-open');
+
+                    if (d.unread && d.id) {
+                        sendMarkRead(d.id);
+                        markRowReadUI(row, trigger, d);
+                    }
                 } catch (_) {}
             });
 
             if (closeBtn) closeBtn.addEventListener('click', closeDetail);
+            if (sesiLink) sesiLink.addEventListener('click', closeDetail);
             if (modal) {
                 modal.addEventListener('click', (e) => {
                     if (e.target === modal) closeDetail();
@@ -303,6 +405,7 @@ require_once __DIR__ . '/../components/header.php';
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') closeDetail();
             });
+            window.addEventListener('pageshow', closeDetail);
 
             render();
         })();

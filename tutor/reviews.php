@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../components/empty-state.php';
 require_role('mahasiswa');
 
 $uid = (int) $_SESSION['user_id'];
@@ -20,6 +21,7 @@ $rows = $st->get_result()->fetch_all(MYSQLI_ASSOC);
 $avg = $rows ? array_sum(array_column($rows, 'rating')) / count($rows) : 0;
 
 $pageTitle = 'Ulasan Diterima - Tutor PEERS';
+$navTitle  = 'Ulasan Diterima';
 require_once __DIR__ . '/../components/header.php';
 ?>
 <div class="dashboard-layout">
@@ -29,21 +31,39 @@ require_once __DIR__ . '/../components/header.php';
         <div class="card" style="overflow-x:auto; margin-top:1.5rem;">
             <?php if ($rows): ?>
                 <table class="table">
-                    <thead><tr><th>Peserta</th><th>Mata Kuliah & Topik</th><th>Rating</th><th>Komentar</th><th>Tanggal</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Peserta</th>
+                            <th>Mata Kuliah &amp; Topik</th>
+                            <th>Rating</th>
+                            <th>Komentar</th>
+                            <th>Tanggal</th>
+                        </tr>
+                    </thead>
                     <tbody>
                         <?php foreach ($rows as $r): ?>
                             <tr>
-                                <td><strong><?= htmlspecialchars($r['peserta']) ?></strong></td>
-                                <td><?= htmlspecialchars($r['nama_mk']) ?><br><small class="text-muted"><?= htmlspecialchars($r['topik']) ?></small></td>
+                                <td><strong><?= htmlspecialchars($r['peserta'], ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                <td>
+                                    <?= htmlspecialchars($r['nama_mk'], ENT_QUOTES, 'UTF-8') ?><br>
+                                    <small class="text-muted"><?= htmlspecialchars($r['topik'], ENT_QUOTES, 'UTF-8') ?></small>
+                                </td>
                                 <td><?= str_repeat('⭐', (int) $r['rating']) ?> (<?= (int) $r['rating'] ?>)</td>
-                                <td><?= htmlspecialchars($r['komentar'] ?? '-') ?></td>
+                                <td><?= htmlspecialchars(!empty($r['komentar']) ? $r['komentar'] : '-', ENT_QUOTES, 'UTF-8') ?></td>
                                 <td><?= date('d M Y', strtotime($r['created_at'])) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
             <?php else: ?>
-                <p class="text-muted">Belum ada ulasan dari peserta.</p>
+                <?php
+                render_empty_state([
+                    'icon'        => '⭐',
+                    'title'       => 'Belum Ada Ulasan',
+                    'description' => 'Ulasan dari peserta setelah sesi tutoring selesai akan tampil di sini.',
+                    'compact'     => true,
+                ]);
+                ?>
             <?php endif; ?>
         </div>
     </div>
