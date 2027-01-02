@@ -62,6 +62,7 @@ require_once __DIR__ . '/../components/header.php';
         </div>
         <div class="card" style="overflow-x:auto;">
             <?php if ($rows): ?>
+                <?php $adaCatatan = (bool) array_filter($rows, fn($x) => !empty($x['alasan_penolakan'])); ?>
                 <table id="tbl-admin-tutors" class="table" data-no-filter>
                     <thead>
                         <tr>
@@ -70,6 +71,7 @@ require_once __DIR__ . '/../components/header.php';
                             <th>Nilai</th>
                             <th>Tarif/jam</th>
                             <th>Status</th>
+                            <?php if ($adaCatatan): ?><th>Catatan</th><?php endif; ?>
                             <th>KHS &amp; Aksi</th>
                         </tr>
                     </thead>
@@ -81,13 +83,11 @@ require_once __DIR__ . '/../components/header.php';
                                 <td><?= htmlspecialchars($r['nilai_mk']) ?></td>
                                 <td><?= $r['tarif_per_jam'] > 0 ? rupiah($r['tarif_per_jam']) : 'Gratis' ?></td>
                                 <td>
-                                    <div class="status-cell">
-                                        <span class="badge <?= status_badge_class($r['status_verifikasi']) ?>"><?= htmlspecialchars($r['status_verifikasi']) ?></span>
-                                        <?php if (!empty($r['alasan_penolakan'])): ?>
-                                            <span class="reason-note"><strong>Alasan:</strong> <?= htmlspecialchars($r['alasan_penolakan']) ?></span>
-                                        <?php endif; ?>
-                                    </div>
+                                    <span class="badge <?= status_badge_class($r['status_verifikasi']) ?>"><?= htmlspecialchars($r['status_verifikasi']) ?></span>
                                 </td>
+                                <?php if ($adaCatatan): ?>
+                                    <td class="text-muted"><?= !empty($r['alasan_penolakan']) ? htmlspecialchars($r['alasan_penolakan']) : '-' ?></td>
+                                <?php endif; ?>
                                 <td>
                                     <a href="khs.php?id=<?= (int) $r['id_tutor_mk'] ?>" target="_blank" class="btn btn-outline btn-sm">Lihat KHS</a>
                                     <form method="POST" style="display:inline;">

@@ -57,6 +57,7 @@ require_once __DIR__ . '/../components/header.php';
         </div>
         <div class="card" style="overflow-x:auto;">
             <?php if ($rows): ?>
+                <?php $adaCatatan = (bool) array_filter($rows, fn($x) => !empty($x['alasan_penolakan'])); ?>
                 <table id="tbl-admin-materials" class="table" data-no-filter>
                     <thead>
                         <tr>
@@ -65,6 +66,7 @@ require_once __DIR__ . '/../components/header.php';
                             <th>Jenis</th>
                             <th>Pengunggah</th>
                             <th>Status</th>
+                            <?php if ($adaCatatan): ?><th>Catatan</th><?php endif; ?>
                             <th>Aksi</th>
                         </tr>
                     </thead>
@@ -76,13 +78,11 @@ require_once __DIR__ . '/../components/header.php';
                                 <td><?= htmlspecialchars($r['jenis']) ?></td>
                                 <td><?= htmlspecialchars($r['pengunggah']) ?></td>
                                 <td>
-                                    <div class="status-cell">
-                                        <span class="badge <?= status_badge_class($r['status']) ?>"><?= htmlspecialchars($r['status']) ?></span>
-                                        <?php if (!empty($r['alasan_penolakan'])): ?>
-                                            <span class="reason-note"><strong>Alasan:</strong> <?= htmlspecialchars($r['alasan_penolakan']) ?></span>
-                                        <?php endif; ?>
-                                    </div>
+                                    <span class="badge <?= status_badge_class($r['status']) ?>"><?= htmlspecialchars($r['status']) ?></span>
                                 </td>
+                                <?php if ($adaCatatan): ?>
+                                    <td class="text-muted"><?= !empty($r['alasan_penolakan']) ? htmlspecialchars($r['alasan_penolakan']) : '-' ?></td>
+                                <?php endif; ?>
                                 <td>
                                     <a href="<?= $base . '/' . htmlspecialchars($r['file_path']) ?>" target="_blank" class="btn btn-outline btn-sm">File</a>
                                     <?php if ($r['status'] === 'Menunggu'): ?>

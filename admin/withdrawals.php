@@ -84,6 +84,7 @@ require_once __DIR__ . '/../components/header.php';
         <h2>Kelola Penarikan Saldo Tutor</h2>
         <div class="card" style="overflow-x:auto; margin-top:1.5rem;">
             <?php if ($rows): ?>
+                <?php $adaCatatan = (bool) array_filter($rows, fn($x) => !empty($x['alasan_penolakan']) || !empty($x['referensi_transfer'])); ?>
                 <table class="table">
                     <thead>
                         <tr>
@@ -91,6 +92,7 @@ require_once __DIR__ . '/../components/header.php';
                             <th>Jumlah</th>
                             <th>Rekening Tujuan</th>
                             <th>Status</th>
+                            <?php if ($adaCatatan): ?><th>Catatan</th><?php endif; ?>
                             <th>Diajukan</th>
                             <th>Aksi</th>
                         </tr>
@@ -110,16 +112,13 @@ require_once __DIR__ . '/../components/header.php';
                                     <small class="text-muted">a.n. <?= htmlspecialchars($r['atas_nama']) ?></small>
                                 </td>
                                 <td style="vertical-align:top; white-space:nowrap;">
-                                    <div class="status-cell">
-                                        <span class="badge <?= status_badge_class($r['status']) ?>"><?= htmlspecialchars($r['status']) ?></span>
-                                        <?php if (!empty($r['referensi_transfer'])): ?>
-                                            <small class="text-muted">Ref: <?= htmlspecialchars($r['referensi_transfer']) ?></small>
-                                        <?php endif; ?>
-                                        <?php if (!empty($r['alasan_penolakan'])): ?>
-                                            <span class="reason-note"><strong>Alasan:</strong> <?= htmlspecialchars($r['alasan_penolakan']) ?></span>
-                                        <?php endif; ?>
-                                    </div>
+                                    <span class="badge <?= status_badge_class($r['status']) ?>"><?= htmlspecialchars($r['status']) ?></span>
                                 </td>
+                                <?php if ($adaCatatan): ?>
+                                    <td class="text-muted" style="vertical-align:top;">
+                                        <?= htmlspecialchars($r['referensi_transfer'] ?: ($r['alasan_penolakan'] ?: '-')) ?>
+                                    </td>
+                                <?php endif; ?>
                                 <td style="vertical-align:top; white-space:nowrap;">
                                     <?= date('d M Y', strtotime($r['waktu_ajuan'])) ?><br>
                                     <small class="text-muted"><?= date('H:i', strtotime($r['waktu_ajuan'])) ?></small>
