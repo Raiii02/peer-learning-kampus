@@ -82,18 +82,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!isset($allowed[$mime])) {
                 $uploadError = 'Format foto harus JPG, PNG, atau WebP.';
             } else {
-                $filename = 'avatar_admin_' . $uid . '_' . bin2hex(random_bytes(8)) . '.' . $allowed[$mime];
-                $dest = $uploadDir . '/' . $filename;
-                if (move_uploaded_file($file['tmp_name'], $dest)) {
-                    $newPhotoRel = 'uploads/avatars/' . $filename;
-                    $stOld = $conn->prepare("SELECT foto_profil FROM Users WHERE id_user = ?");
-                    $stOld->execute([$uid]);
-                    $oldPhoto = $stOld->get_result()->fetch_row()[0] ?? '';
-                    if ($oldPhoto && is_file($projectRoot . '/' . ltrim($oldPhoto, '/'))) {
-                        @unlink($projectRoot . '/' . ltrim($oldPhoto, '/'));
-                    }
+                if (!is_dir($uploadDir) && !mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
+                    $uploadError = 'Folder upload tidak bisa dibuat.';
                 } else {
-                    $uploadError = 'Tidak dapat menyimpan file foto.';
+                    $filename = 'avatar_admin_' . $uid . '_' . bin2hex(random_bytes(8)) . '.' . $allowed[$mime];
+                    $dest = $uploadDir . '/' . $filename;
+                    if (move_uploaded_file($file['tmp_name'], $dest)) {
+                        $newPhotoRel = 'uploads/avatars/' . $filename;
+                        $stOld = $conn->prepare("SELECT foto_profil FROM Users WHERE id_user = ?");
+                        $stOld->execute([$uid]);
+                        $oldPhoto = $stOld->get_result()->fetch_row()[0] ?? '';
+                        if ($oldPhoto && is_file($projectRoot . '/' . ltrim($oldPhoto, '/'))) {
+                            @unlink($projectRoot . '/' . ltrim($oldPhoto, '/'));
+                        }
+                    } else {
+                        $uploadError = 'Tidak dapat menyimpan file foto.';
+                    }
                 }
             }
         }

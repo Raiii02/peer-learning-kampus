@@ -69,6 +69,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!isset($allowed[$mime])) {
                 $uploadError = 'Format foto harus JPG, PNG, atau WebP.';
             } else {
+                if (!is_dir($uploadDir)) {
+                    mkdir($uploadDir, 0775, true);
+                }
                 $filename = 'avatar_' . $uid . '_' . bin2hex(random_bytes(8)) . '.' . $allowed[$mime];
                 $dest     = $uploadDir . '/' . $filename;
                 if (move_uploaded_file($file['tmp_name'], $dest)) {
