@@ -305,6 +305,17 @@
         body: formData,
       });
 
+      if (res.redirected && res.url) {
+        const target = new URL(res.url, window.location.href);
+        if (
+          target.pathname !== window.location.pathname ||
+          target.searchParams.has("pay")
+        ) {
+          window.location.href = target.toString();
+          return;
+        }
+      }
+
       const html = await res.text();
       const doc = new DOMParser().parseFromString(html, "text/html");
       const newMain = doc.querySelector(".dashboard-main");

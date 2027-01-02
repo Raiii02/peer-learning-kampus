@@ -239,7 +239,7 @@ require_once __DIR__ . '/../components/header.php';
                 <?php endif; ?>
 
                 <?php if ($tutorDetails): ?>
-                    <form method="POST" data-validate onsubmit="return validateBookingSubmission();">
+                    <form method="POST" data-validate data-no-ajax onsubmit="return validateBookingSubmission();">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
                         <input type="hidden" name="id_tutor_mk" value="<?= (int) $tutorDetails['id_tutor_mk'] ?>">
 
