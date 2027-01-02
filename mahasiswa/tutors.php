@@ -90,7 +90,7 @@ require_once __DIR__ . '/../components/header.php';
             <small id="tutor-count" class="text-muted"></small>
         </div>
 
-        <div id="tutor-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem;">
+        <div id="tutor-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem;">
             <?php foreach ($tutors as $t): ?>
                 <div class="kartu"
                     data-nama="<?= htmlspecialchars(strtolower($t['nama']), ENT_QUOTES, 'UTF-8') ?>"

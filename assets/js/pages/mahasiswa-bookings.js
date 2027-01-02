@@ -6,7 +6,7 @@
     const nav = document.getElementById('halaman');
     const kosong = document.getElementById('kosong');
     const kosongDesc = kosong ? kosong.querySelector('.dash-empty-desc') : null;
-    const perHalaman = 6;
+    const perHalaman = 8;
 
     let status = new URLSearchParams(window.location.search).get('status') || '';
     let hal = 1;

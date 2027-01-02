@@ -4,7 +4,7 @@
     const nav = document.getElementById('halaman');
     const counter = document.getElementById('tutor-count');
     const kosong = document.getElementById('kosong');
-    const perHalaman = 6;
+    const perHalaman = 8;
     let halaman = 1;
 
     function tampilkan() {
