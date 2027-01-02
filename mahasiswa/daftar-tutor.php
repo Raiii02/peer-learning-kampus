@@ -100,8 +100,13 @@ $s = $conn->prepare("
 $s->execute([$uid]);
 $riwayat = $s->get_result()->fetch_all(MYSQLI_ASSOC);
 
-$pageTitle = 'Daftar Jadi Tutor - PEERS';
-$navTitle  = 'Daftar Jadi Tutor';
+$stTutor = $conn->prepare("SELECT 1 FROM Tutor_Mata_Kuliah WHERE id_user = ? AND status_verifikasi = 'Disetujui' LIMIT 1");
+$stTutor->execute([$uid]);
+$isTutor = (bool) $stTutor->get_result()->fetch_row();
+
+$judulHalaman = $isTutor ? 'Tambah MK Tutor' : 'Daftar Jadi Tutor';
+$pageTitle    = $judulHalaman . ' - PEERS';
+$navTitle     = $judulHalaman;
 require_once __DIR__ . '/../components/header.php';
 ?>
 
@@ -109,6 +114,7 @@ require_once __DIR__ . '/../components/header.php';
     <?php require_once __DIR__ . '/../components/sidebar.php'; ?>
 
     <div class="dashboard-main">
+        <h2><?= htmlspecialchars($judulHalaman, ENT_QUOTES, 'UTF-8') ?></h2>
         <div class="card" style="margin-bottom: 2rem;">
             <h3>Ajukan Mata Kuliah</h3>
             <?php if ($error): ?>

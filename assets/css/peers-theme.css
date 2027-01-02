@@ -1498,3 +1498,7 @@ code {
   padding: 0.85rem 0.95rem 0.95rem;
   border-top: 1px solid var(--border-color, #e5e7eb);
 }
+
+.dashboard-main > h2 {
+  margin-bottom: 1.25rem;
+}

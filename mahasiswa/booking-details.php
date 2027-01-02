@@ -192,6 +192,11 @@ require_once __DIR__ . '/../components/header.php';
                     </div>
                     <h3 style="margin:0.15rem 0 0.15rem; font-size:1.35rem;"><?= htmlspecialchars($b['topik'], ENT_QUOTES, 'UTF-8') ?></h3>
                     <p class="text-muted" style="margin:0;"><?= htmlspecialchars($b['nama_mk'], ENT_QUOTES, 'UTF-8') ?></p>
+                    <?php if (trim((string) ($b['catatan_peserta'] ?? '')) !== ''): ?>
+                        <div style="margin-top:0.45rem; font-size:0.88rem; color:var(--text-main);">
+                            <span class="text-muted">Pertanyaan/catatan saya:</span> <?= nl2br(htmlspecialchars($b['catatan_peserta'], ENT_QUOTES, 'UTF-8')) ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
 

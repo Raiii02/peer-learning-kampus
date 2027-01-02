@@ -37,6 +37,24 @@ if ($kuotaCheck && $kuotaCheck->num_rows > 0) {
     $hasKuotaCol = true;
 }
 
+$hasTopikCol = false;
+$topikCheck = $conn->query("SHOW COLUMNS FROM Jadwal_Tutor LIKE 'topik'");
+if ($topikCheck && $topikCheck->num_rows > 0) {
+    $hasTopikCol = true;
+}
+
+$hasDeskripsiCol = false;
+$deskCheck = $conn->query("SHOW COLUMNS FROM Jadwal_Tutor LIKE 'deskripsi_topik'");
+if ($deskCheck && $deskCheck->num_rows > 0) {
+    $hasDeskripsiCol = true;
+}
+
+$hasCatatanPesertaCol = false;
+$cpCheck = $conn->query("SHOW COLUMNS FROM Sesi_Tutoring LIKE 'catatan_peserta'");
+if ($cpCheck && $cpCheck->num_rows > 0) {
+    $hasCatatanPesertaCol = true;
+}
+
 if ($idTutorMk > 0) {
     $fotoSelect = $hasFotoProfilCol ? "u.foto_profil," : "NULL AS foto_profil,";
     $stmt = $conn->prepare("
@@ -69,7 +87,10 @@ if ($idTutorMk > 0) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $token = $_POST['csrf_token'] ?? '';
     $idJadwal = (int) ($_POST['id_jadwal'] ?? 0);
-    $topik = trim($_POST['topik'] ?? '');
+    $catatanPeserta = trim($_POST['catatan_peserta'] ?? ($_POST['topik'] ?? ''));
+    if (mb_strlen($catatanPeserta, 'UTF-8') > 500) {
+        $catatanPeserta = mb_substr($catatanPeserta, 0, 500, 'UTF-8');
+    }
 
     if (!hash_equals($csrfToken, $token)) {
         $error = 'Token keamanan tidak valid. Silakan muat ulang halaman.';
@@ -79,16 +100,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Tidak bisa melakukan booking pada jadwal kamu sendiri.';
     } elseif ($idJadwal <= 0) {
         $error = 'Silakan pilih jadwal tutoring terlebih dahulu.';
-    } elseif ($topik === '') {
-        $error = 'Topik pembelajaran wajib diisi.';
     } else {
         try {
             $conn->begin_transaction();
 
             // Kunci baris jadwal untuk mencegah race condition / melebihi kuota.
             $kuotaSelect = $hasKuotaCol ? "kuota" : "1 AS kuota";
+            $topikSelect = $hasTopikCol ? "topik" : "'' AS topik";
             $stmt = $conn->prepare("
-                SELECT id_jadwal, {$kuotaSelect}, status_slot
+                SELECT id_jadwal, {$kuotaSelect}, {$topikSelect}, status_slot
                 FROM Jadwal_Tutor
                 WHERE id_jadwal = ?
                   AND id_tutor_mk = ?
@@ -140,11 +160,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $tarif = (float) $tutorDetails['tarif_per_jam'];
             $statusAwal = $tarif > 0 ? 'Menunggu Pembayaran' : 'Menunggu';
 
-            $stmt = $conn->prepare("
-                INSERT INTO Sesi_Tutoring (id_jadwal, id_peserta, topik, tarif_saat_booking, status)
-                VALUES (?, ?, ?, ?, ?)
-            ");
-            $stmt->bind_param('iisds', $idJadwal, $uid, $topik, $tarif, $statusAwal);
+            // Opsi 2: topik sesi selalu mengikuti topik yang ditetapkan tutor pada slot jadwal.
+            $topikSesi = trim((string) ($slotRow['topik'] ?? ''));
+            if ($topikSesi === '') {
+                $topikSesi = $tutorDetails['nama_mk'];
+            }
+            $topikSesi = mb_substr($topikSesi, 0, 200, 'UTF-8');
+
+            if ($hasCatatanPesertaCol) {
+                $catatanDb = $catatanPeserta !== '' ? $catatanPeserta : null;
+                $stmt = $conn->prepare("
+                    INSERT INTO Sesi_Tutoring (id_jadwal, id_peserta, topik, catatan_peserta, tarif_saat_booking, status)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                ");
+                $stmt->bind_param('iissds', $idJadwal, $uid, $topikSesi, $catatanDb, $tarif, $statusAwal);
+            } else {
+                $stmt = $conn->prepare("
+                    INSERT INTO Sesi_Tutoring (id_jadwal, id_peserta, topik, tarif_saat_booking, status)
+                    VALUES (?, ?, ?, ?, ?)
+                ");
+                $stmt->bind_param('iisds', $idJadwal, $uid, $topikSesi, $tarif, $statusAwal);
+            }
             $stmt->execute();
             $idSesi = $conn->insert_id;
             $stmt->close();
@@ -187,6 +223,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 if ($tutorDetails) {
     $kuotaSelect = $hasKuotaCol ? "j.kuota" : "1 AS kuota";
+    $topikSelect = $hasTopikCol ? "j.topik" : "'' AS topik";
+    $deskSelect  = $hasDeskripsiCol ? "j.deskripsi_topik" : "NULL AS deskripsi_topik";
     $stmt = $conn->prepare("
         SELECT
             j.id_jadwal,
@@ -195,6 +233,8 @@ if ($tutorDetails) {
             j.jam_selesai,
             j.metode,
             {$kuotaSelect},
+            {$topikSelect},
+            {$deskSelect},
             (SELECT COUNT(*) FROM Sesi_Tutoring st WHERE st.id_jadwal = j.id_jadwal AND st.status NOT IN ('Dibatalkan','Ditolak')) AS terisi
         FROM Jadwal_Tutor j
         WHERE j.id_tutor_mk = ?
@@ -221,6 +261,8 @@ if ($tutorDetails) {
             'kuota' => $kuota,
             'terisi' => $terisi,
             'sisa' => max(0, $kuota - $terisi),
+            'topik' => trim((string) ($row['topik'] ?? '')),
+            'deskripsi' => trim((string) ($row['deskripsi_topik'] ?? '')),
         ];
     }
     $stmt->close();
@@ -318,15 +360,19 @@ require_once __DIR__ . '/../components/header.php';
 
                         <div class="form-section" style="margin-top: 1.75rem;">
                             <div class="form-section-header">
-                                <span class="form-section-icon">✏️</span>
-                                <h3 class="form-section-title">Tujuan Pembelajaran dan Permintaan</h3>
+                                <span class="form-section-icon">📌</span>
+                                <h3 class="form-section-title">Topik Sesi &amp; Pertanyaan Khusus</h3>
+                            </div>
+                            <div id="selected_topic_preview" style="display: none; padding: 0.85rem 1rem; background: var(--primary-light); border: 1px solid var(--border-color); border-radius: var(--radius-sm); margin-bottom: 1rem;">
+                                <small class="text-muted" style="display:block; font-weight:600; text-transform:uppercase; font-size:0.72rem; letter-spacing:0.03em;">Topik yang ditetapkan tutor</small>
+                                <strong id="selected_topic_title" style="display:block; margin-top:0.15rem; font-size:1rem;"></strong>
+                                <small id="selected_topic_desc" class="text-muted" style="display:none; margin-top:0.2rem;"></small>
                             </div>
                             <div class="form-group" style="margin-bottom: 0;">
-                                <label class="form-label">Topik / Tujuan Pembelajaran *</label>
+                                <label class="form-label">Pertanyaan / Bagian yang Masih Bingung <small class="text-muted">(Opsional)</small></label>
                                 <div class="input-icon-group">
-                                    <input type="text" name="topik" id="booking_topic" class="form-control" placeholder="Contoh: Memahami normalisasi database atau latihan membuat ERD" maxlength="1000" required style="padding-left: 0.85rem;">
+                                    <textarea name="catatan_peserta" id="booking_note" class="form-control" rows="2" maxlength="500" placeholder="Contoh: Masih bingung di bagian konversi 2NF ke 3NF dan contoh studi kasusnya" style="padding: 0.65rem 0.85rem;"></textarea>
                                 </div>
-                                <span class="form-hint">Jelaskan materi yang ingin dipelajari selama sesi tutoring.</span>
                             </div>
                         </div>
 
@@ -346,6 +392,35 @@ require_once __DIR__ . '/../components/header.php';
 
 <script>
     const tutorSlots = <?= json_encode($selectedTutorSlots, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function updateSelectedTopicPreview(slot) {
+        const box = document.getElementById('selected_topic_preview');
+        const titleEl = document.getElementById('selected_topic_title');
+        const descEl = document.getElementById('selected_topic_desc');
+        if (!box || !titleEl || !descEl) return;
+        if (!slot) {
+            box.style.display = 'none';
+            return;
+        }
+        titleEl.textContent = slot.topik || <?= json_encode($tutorDetails['nama_mk'] ?? 'Sesi Tutoring', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+        if (slot.deskripsi) {
+            descEl.textContent = slot.deskripsi;
+            descEl.style.display = 'block';
+        } else {
+            descEl.textContent = '';
+            descEl.style.display = 'none';
+        }
+        box.style.display = 'block';
+    }
 
     (function renderDateChips() {
         const wrap = document.getElementById('available_dates_chips');
@@ -392,6 +467,7 @@ require_once __DIR__ . '/../components/header.php';
         const nameDisplay = document.getElementById('weekday_name_display');
         const slotInput = document.getElementById('selected_jadwal_id');
         slotInput.value = '';
+        updateSelectedTopicPreview(null);
 
         if (!dateString) {
             banner.style.display = 'none';
@@ -424,14 +500,22 @@ require_once __DIR__ . '/../components/header.php';
             const kuota = Number(slot.kuota || 1);
             const sisa = Number(slot.sisa ?? kuota);
             const kuotaText = kuota > 1 ? `Sisa ${sisa}/${kuota} kursi` : 'Sesi Privat (1 orang)';
+            const topikHtml = slot.topik ?
+                `<div style="font-size: 0.84rem; font-weight: 600; color: var(--text-main); margin-top: 0.35rem; line-height: 1.35;">📌 ${escapeHtml(slot.topik)}</div>` :
+                '';
+            const descHtml = slot.deskripsi ?
+                `<div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.15rem; line-height: 1.3;">${escapeHtml(slot.deskripsi)}</div>` :
+                '';
             html += `
-                <div class="slot-option-card" onclick="selectSlotCard(this, ${slot.id})" style="padding: 1rem; background: var(--bg-main); border: 2px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer; transition: all 0.2s ease;">
+                <div class="slot-option-card" onclick="selectSlotCard(this, ${Number(slot.id)})" style="padding: 1rem; background: var(--bg-main); border: 2px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer; transition: all 0.2s ease;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
-                        <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">${slot.method}</span>
+                        <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">${escapeHtml(slot.method)}</span>
                         <span class="slot-check-icon" style="display: none; color: var(--primary-color); font-weight: bold; font-size: 1.1rem;">✓</span>
                     </div>
-                    <div style="font-weight: 700; font-size: 1.05rem; color: var(--text-main);">🕒 ${slot.start_fmt} &ndash; ${slot.end_fmt}</div>
-                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">${kuotaText}</div>
+                    <div style="font-weight: 700; font-size: 1.05rem; color: var(--text-main);">🕒 ${escapeHtml(slot.start_fmt)} &ndash; ${escapeHtml(slot.end_fmt)}</div>
+                    ${topikHtml}
+                    ${descHtml}
+                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.35rem;">${kuotaText}</div>
                 </div>
             `;
         });
@@ -452,6 +536,7 @@ require_once __DIR__ . '/../components/header.php';
 
         if (isActive) {
             slotInput.value = '';
+            updateSelectedTopicPreview(null);
             return;
         }
 
@@ -460,14 +545,14 @@ require_once __DIR__ . '/../components/header.php';
         const checkIcon = cardEl.querySelector('.slot-check-icon');
         if (checkIcon) checkIcon.style.display = 'inline';
         slotInput.value = slotId;
+        const pickedSlot = tutorSlots.find(s => Number(s.id) === Number(slotId)) || null;
+        updateSelectedTopicPreview(pickedSlot);
     }
 
     function validateBookingSubmission() {
         const errBox = document.getElementById('booking-client-err');
         const dateVal = document.getElementById('session_date').value;
         const slotVal = document.getElementById('selected_jadwal_id').value;
-        const topicInput = document.getElementById('booking_topic');
-        const topicVal = topicInput.value.trim();
 
         function showErr(msg, scrollEl) {
             if (errBox) {
@@ -484,10 +569,6 @@ require_once __DIR__ . '/../components/header.php';
         if (errBox) errBox.hidden = true;
         if (!dateVal) return showErr('Silakan pilih tanggal tutoring terlebih dahulu.', document.getElementById('available_dates_chips'));
         if (!slotVal) return showErr('Silakan pilih salah satu jadwal tutoring.', document.getElementById('slot_selection_container'));
-        if (!topicVal) {
-            topicInput.focus();
-            return showErr('Silakan isi topik atau tujuan pembelajaran.', topicInput);
-        }
         return true;
     }
 </script>

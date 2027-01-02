@@ -74,12 +74,27 @@ if (!$matkulTutor) {
     exit;
 }
 
+$hasTopikCol = false;
+$topikCheck = $conn->query("SHOW COLUMNS FROM Jadwal_Tutor LIKE 'topik'");
+if ($topikCheck && $topikCheck->num_rows > 0) {
+    $hasTopikCol = true;
+}
+$hasDeskCol = false;
+$deskCheck = $conn->query("SHOW COLUMNS FROM Jadwal_Tutor LIKE 'deskripsi_topik'");
+if ($deskCheck && $deskCheck->num_rows > 0) {
+    $hasDeskCol = true;
+}
+$topikSel = $hasTopikCol ? 'j.topik,' : "'' AS topik,";
+$deskSel  = $hasDeskCol ? 'j.deskripsi_topik,' : 'NULL AS deskripsi_topik,';
+
 $stmt = $conn->prepare("
     SELECT
         j.tanggal,
         j.jam_mulai,
         j.jam_selesai,
         j.metode,
+        {$topikSel}
+        {$deskSel}
         m.nama_mk
     FROM Jadwal_Tutor j
     JOIN Tutor_Mata_Kuliah t ON t.id_tutor_mk = j.id_tutor_mk
@@ -190,6 +205,7 @@ require_once __DIR__ . '/../components/header.php';
                         <thead>
                             <tr>
                                 <th>Mata Kuliah</th>
+                                <th>Topik Pembahasan</th>
                                 <th>Tanggal</th>
                                 <th>Waktu</th>
                                 <th>Metode</th>
@@ -199,6 +215,16 @@ require_once __DIR__ . '/../components/header.php';
                             <?php foreach ($jadwalTutor as $j): ?>
                                 <tr>
                                     <td><?= htmlspecialchars($j['nama_mk'], ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td>
+                                        <?php if (trim((string) ($j['topik'] ?? '')) !== ''): ?>
+                                            <strong><?= htmlspecialchars($j['topik'], ENT_QUOTES, 'UTF-8') ?></strong>
+                                            <?php if (trim((string) ($j['deskripsi_topik'] ?? '')) !== ''): ?>
+                                                <br><small class="text-muted"><?= htmlspecialchars($j['deskripsi_topik'], ENT_QUOTES, 'UTF-8') ?></small>
+                                            <?php endif; ?>
+                                        <?php else: ?>
+                                            <span class="text-muted">-</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td><?= date('d M Y', strtotime($j['tanggal'])) ?></td>
                                     <td><?= substr($j['jam_mulai'], 0, 5) ?> - <?= substr($j['jam_selesai'], 0, 5) ?></td>
                                     <td><?= htmlspecialchars($j['metode'], ENT_QUOTES, 'UTF-8') ?></td>

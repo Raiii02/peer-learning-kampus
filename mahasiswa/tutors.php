@@ -47,6 +47,7 @@ require_once __DIR__ . '/../components/header.php';
     <?php require_once __DIR__ . '/../components/sidebar.php'; ?>
 
     <div class="dashboard-main">
+        <h2>Cari Tutor</h2>
         <form id="filter" class="card" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; align-items: end; margin-bottom: 1rem;">
             <div>
                 <label class="form-label">Nama Tutor</label>

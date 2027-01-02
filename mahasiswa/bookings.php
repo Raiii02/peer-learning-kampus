@@ -34,6 +34,7 @@ require_once __DIR__ . '/../components/header.php';
 <div class="dashboard-layout">
     <?php require_once __DIR__ . '/../components/sidebar.php'; ?>
     <div class="dashboard-main">
+        <h2>Sesi Saya</h2>
         <div class="card" style="display:flex; gap:.75rem; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:1rem;">
             <div class="admin-filter-pills" style="flex:1 1 auto;">
                 <?php foreach (['' => 'Semua', 'Menunggu' => 'Menunggu', 'Menunggu Pembayaran' => 'Menunggu Pembayaran', 'Dibayar' => 'Dibayar', 'Diterima' => 'Diterima', 'Selesai' => 'Selesai', 'Dibatalkan' => 'Dibatalkan', 'Ditolak' => 'Ditolak'] as $v => $l): ?>
